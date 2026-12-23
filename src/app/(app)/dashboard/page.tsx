@@ -1,5 +1,7 @@
 import { getDashboardWidgetData, getDashboardTemplates, getCalendarData } from '@/lib/actions/dashboard'
 import { getOnboardingStatus } from '@/lib/onboarding'
+import { dayKeyInTz } from '@/lib/date-tz'
+import { readGlobalSettings } from '@/lib/global-settings'
 import { readGlobalFilters } from '@/lib/global-filters'
 import DashboardClient from '@/components/dashboard/DashboardClient'
 import DemoNotice from '@/components/onboarding/DemoNotice'
@@ -11,14 +13,15 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = { title: t('meta.dashboard') }
 
 export default async function DashboardPage() {
-  const now = new Date()
-  const [data, dashboards, filters, onboarding] = await Promise.all([
+  const [data, dashboards, filters, onboarding, settings] = await Promise.all([
     getDashboardWidgetData(),
     getDashboardTemplates(),
     readGlobalFilters(),
     getOnboardingStatus(),
+    readGlobalSettings(),
   ])
-  const calendarInitial = await getCalendarData(now.getFullYear(), now.getMonth() + 1)
+  const [year, month] = dayKeyInTz(new Date(), settings.timezone).split('-').map(Number)
+  const calendarInitial = await getCalendarData(year, month)
 
   const steps: OnboardingStep[] = [
     { key: 'trade', done: onboarding.hasTrades },

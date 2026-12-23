@@ -4,7 +4,7 @@ import { memo, useEffect, useMemo, useRef, useState, useTransition } from 'react
 import { ChevronLeft, ChevronRight, Settings2, Check, Loader2, MessageSquareText } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
 import { getCalendarData, updateWidgetSettings } from '@/lib/actions/dashboard'
-import { cn, compactUnit, type DisplayUnit } from '@/lib/utils'
+import { cn, compactUnit, formatUnit, type DisplayUnit } from '@/lib/utils'
 import {
   CALENDAR_DAY_STATS,
   DEFAULT_CALENDAR_SETTINGS,
@@ -80,7 +80,8 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
   const dayMap = useMemo(() => new Map(cal.days.map((d) => [d.date, d])), [cal.days])
   const noteDays = useMemo(() => new Set(cal.noteDays ?? []), [cal.noteDays])
   const rows = useMemo(() => buildRows(cal.year, cal.month), [cal.year, cal.month])
-  const todayKey = new Date().toLocaleDateString('en-CA')
+  const { annual } = cal
+  const todayKey = annual.today
   const rowsTemplate = { gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))` }
 
   const [page, setPage] = useState(0)
@@ -119,8 +120,7 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
     load(y, m)
   }
   function thisMonth() {
-    const n = new Date()
-    load(n.getFullYear(), n.getMonth() + 1)
+    load(Number(todayKey.slice(0, 4)), Number(todayKey.slice(5, 7)))
   }
   function toggleStat(key: CalendarDayStat) {
     const next = stats.includes(key) ? stats.filter((k) => k !== key) : [...stats, key]
@@ -305,10 +305,140 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
         </div>
       )}
 
+      <section className="calendar-year mt-4 shrink-0 border-t border-border/60 pt-3">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-3 px-1 pb-2.5 border-b border-border/60">
+          <h3 className="text-sm font-semibold">
+            {cal.year} ·{' '}
+            {t(
+              cal.year === Number(todayKey.slice(0, 4))
+                ? 'dashboard.calendar.yearToDate'
+                : 'dashboard.calendar.yearTotal',
+            )}
+          </h3>
+          <div className="flex items-center gap-2 text-xs">
+            <span
+              className={cn(
+                'tabular font-semibold',
+                !annual.tradingDays ? 'text-muted-foreground' : annual.netPnl >= 0 ? 'text-profit' : 'text-loss',
+              )}
+            >
+              {compact(annual.netPnl, unit, currency)}
+            </span>
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">
+              {t('dashboard.calendar.daysCount', { count: annual.tradingDays })}
+            </span>
+          </div>
+        </div>
+        <div className="month-grid grid grid-cols-6 gap-2 auto-rows-[7.5rem]">
+          {annual.months.map((month, i) => (
+            <DayCell
+              key={i}
+              cell={{ day: i + 1, inMonth: true }}
+              monthName={new Date(cal.year, i, 1).toLocaleDateString(getUiLocale(), {
+                month: narrow ? 'short' : 'long',
+              })}
+              day={month ?? undefined}
+              stats={stats}
+              currency={currency}
+              unit={unit}
+              isToday={cal.month === i + 1}
+              isLight={isLight}
+              hasNote={false}
+              onClick={() => load(cal.year, i + 1)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <WeekdayReport annual={annual} year={cal.year} currency={currency} unit={unit} />
+
       {selectedDate && (
         <DayDetailDialog date={selectedDate} currency={currency} onClose={() => setSelectedDate(null)} />
       )}
     </div>
+  )
+}
+
+function WeekdayReport({
+  annual,
+  year,
+  currency,
+  unit,
+}: {
+  annual: CalendarData['annual']
+  year: number
+  currency: string
+  unit: DisplayUnit
+}) {
+  const names = tList('datepicker.weekdays')
+  const label = (key: string) => t(`dashboard.calendar.weekdays.${key}`)
+  function value(n: number | null) {
+    if (n === null) return '—'
+    return (
+      <span className={cn(n > 0 ? 'text-profit' : n < 0 ? 'text-loss' : 'text-muted-foreground')}>
+        {formatUnit(n, unit, currency)}
+      </span>
+    )
+  }
+  function row(r: CalendarData['annual']['overall'], i: number) {
+    return (
+      <tr key={i} className="border-t border-border/60 hover:bg-muted/40">
+        <th scope="row" className="px-2 py-2 text-left font-semibold">
+          {i === 7 ? (
+            label('total')
+          ) : (
+            <>
+              <span className="long-label">{names[i]}</span>
+              <span className="short-label">{WEEKDAYS[i]}</span>
+            </>
+          )}
+        </th>
+        <td className="px-2 day-count">{r.tradingDays}</td>
+        <td className="px-2">{r.trades}</td>
+        <td className="px-2">{r.winRate === null ? '—' : r.winRate.toFixed(1) + '%'}</td>
+        <td className="px-2 font-semibold">{value(r.trades ? r.netPnl : null)}</td>
+        <td className="px-2">{value(r.perTrade)}</td>
+        <td className="px-2 daily-average">{value(r.perDay)}</td>
+      </tr>
+    )
+  }
+  return (
+    <section className="weekday-report mt-4 shrink-0 border-t border-border/60 pt-3">
+      <div className="flex justify-between items-center px-1 mb-3">
+        <h3 className="text-sm font-semibold">
+          {year} · {label('title')}
+        </h3>
+        <span className="text-xs text-muted-foreground">{label('basis')}</span>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-border/60">
+        <table
+          aria-label={label('title')}
+          title={label('hint')}
+          className="tabular w-full whitespace-nowrap text-right text-xs"
+        >
+          <thead className="bg-muted/40 text-muted-foreground">
+            <tr>
+              {['day', 'days', 'trades', 'rate', 'net', 'tradeAvg', 'dayAvg'].map((k) => (
+                <th
+                  key={k}
+                  scope="col"
+                  className={cn(
+                    'px-2 py-2 font-semibold',
+                    k === 'day' && 'text-left',
+                    k === 'days' && 'day-count',
+                    k === 'dayAvg' && 'daily-average',
+                  )}
+                >
+                  {label(k)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>{annual.weekdays.map(row)}</tbody>
+          <tfoot className="bg-muted/40 font-semibold">{row(annual.overall, 7)}</tfoot>
+        </table>
+      </div>
+    </section>
   )
 }
 
@@ -363,6 +493,7 @@ function WeekSummary({
 export default memo(CalendarWidget)
 
 function DayCell({
+  monthName,
   cell,
   day,
   stats,
@@ -373,6 +504,7 @@ function DayCell({
   isLight,
   onClick,
 }: {
+  monthName?: string
   cell: Cell
   day?: CalendarDay
   stats: CalendarDayStat[]
@@ -392,6 +524,7 @@ function DayCell({
   }
 
   const has = !!day && day.trades > 0
+  const interactive = has || !!monthName
   // Tone comes from the server-computed outcome, which respects the breakeven band
   // (and is measured on dollar P&L even when the calendar is shown in R).
   const tone = day?.outcome === 'loss' ? 'loss' : day?.outcome === 'breakeven' ? 'breakeven' : 'profit'
@@ -405,12 +538,25 @@ function DayCell({
 
   return (
     <div
-      onClick={has ? onClick : undefined}
-      role={has ? 'button' : undefined}
-      tabIndex={has ? 0 : undefined}
+      onClick={interactive ? onClick : undefined}
+      role={interactive ? 'button' : undefined}
+      aria-pressed={monthName ? isToday : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onClick?.()
+              }
+            }
+          : undefined
+      }
       className={cn(
         'relative rounded-lg border p-2 lg:p-2.5 flex flex-col min-h-0 min-w-0 outline-none transition-[filter,box-shadow] duration-150',
-        has ? 'cursor-pointer hover:brightness-125 hover:shadow-md' : 'border-border bg-muted/50',
+        !has && 'border-border bg-muted/50',
+        interactive &&
+          'cursor-pointer hover:brightness-125 hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary',
       )}
       style={
         has
@@ -435,12 +581,13 @@ function DayCell({
       <span
         className={cn(
           'self-end leading-none',
+          monthName && isToday && 'px-2',
           isToday
             ? 'flex items-center justify-center h-5 min-w-5 px-1 rounded-full bg-primary text-primary-foreground text-[11px] font-bold'
             : cn('font-semibold text-foreground/80', TXT_DAY),
         )}
       >
-        {cell.day}
+        {monthName ?? cell.day}
       </span>
       {has && day && (
         <div className="flex-1 flex flex-col items-end justify-center text-right gap-0.5 leading-tight w-full overflow-hidden">

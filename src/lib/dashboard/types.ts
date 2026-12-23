@@ -171,6 +171,15 @@ export interface CalendarWeek {
   trades: number
 }
 
+export interface WeekdayResult {
+  tradingDays: number
+  trades: number
+  winRate: number | null
+  netPnl: number
+  perTrade: number | null
+  perDay: number | null
+}
+
 export interface CalendarData {
   year: number
   month: number // 1–12
@@ -180,6 +189,14 @@ export interface CalendarData {
   monthNetPnl: number
   monthTrades: number
   monthTradingDays: number
+  annual: {
+    weekdays: WeekdayResult[]
+    overall: WeekdayResult
+    today: string
+    months: (CalendarDay | null)[]
+    tradingDays: number
+    netPnl: number
+  }
 }
 
 export interface DayTrade {

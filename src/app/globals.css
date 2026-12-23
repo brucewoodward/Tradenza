@@ -472,6 +472,32 @@
   }
 }
 
+/* Reserve room for the annual grid in saved layouts and in the editor. */
+.dash-cell:has(.calendar-year) {
+  grid-row: span 4 / span 4;
+}
+
+.weekday-report { container-type: inline-size; }
+.weekday-report .short-label { display: none; }
+@container (max-width: 38rem) {
+  .weekday-report .long-label { display: none; }
+  .weekday-report .short-label { display: inline; }
+}
+@container (max-width: 29rem) {
+  .weekday-report .daily-average, .weekday-report .day-count { display: none; }
+  .weekday-report table { font-size: 0.6875rem; }
+  .weekday-report :is(th, td) { padding-inline: 0.2rem; }
+}
+.calendar-year {
+  container-type: inline-size;
+}
+@container (max-width: 46rem) {
+  .calendar-year .month-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 5.5rem;
+  }
+}
+
 /* Skrytý scrollbar (paginovaný swipe kalendáře) */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

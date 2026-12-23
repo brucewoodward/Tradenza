@@ -19,6 +19,7 @@ import type {
   IntradayPoint,
 } from '@/lib/dashboard/types'
 import { DEFAULT_LAYOUT, PRESET_TEMPLATES } from '@/lib/dashboard/default-template'
+import { calendarYear, type CalendarTotals } from '@/lib/dashboard/calendar-year'
 import { buildWidgetData } from '@/lib/dashboard/compute'
 import { getDemoTrades } from '@/lib/demo/trades'
 import { userHasTrades } from '@/lib/demo/detect'
@@ -116,14 +117,12 @@ export const getCalendarData = authedAction(
       : [getDemoTrades().map((t) => ({ ...t, hasNote: false })), []]
 
     const noteDays = new Set<string>(noteCheckins.map((c) => c.date))
-    const byDay = new Map<
-      string,
-      { pnl: number; measure: number; trades: number; wins: number; losses: number; rMultiple: number }
-    >()
+    const byDay = new Map<string, CalendarTotals>()
+    const today = dayKeyInTz(new Date(), timezone)
     for (const r of rows) {
       const key = dayKeyInTz(r.entryDatetime, timezone)
-      if (!key.startsWith(prefix)) continue
-      if (r.hasNote) noteDays.add(key)
+      if (!key.startsWith(year + '-')) continue
+      if (key.startsWith(prefix) && r.hasNote) noteDays.add(key)
       const pnl = Number(r.netPnl ?? 0)
       const risk = Number(r.riskAmount ?? 0)
       if (unit === 'r' && !(risk > 0)) continue
@@ -145,6 +144,7 @@ export const getCalendarData = authedAction(
     }
 
     const days: CalendarDay[] = [...byDay.entries()]
+      .filter(([date]) => date.startsWith(prefix))
       .map(([date, e]) => ({
         date,
         netPnl: unit === 'r' ? e.rMultiple : e.pnl,
@@ -194,6 +194,7 @@ export const getCalendarData = authedAction(
       monthNetPnl: days.reduce((a, d) => a + d.netPnl, 0),
       monthTrades: days.reduce((a, d) => a + d.trades, 0),
       monthTradingDays: days.length,
+      annual: calendarYear(byDay, year, today, unit, breakeven),
     }
   },
 )
