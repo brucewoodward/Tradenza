@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { SignedIn, SignedOut } from '@clerk/nextjs'
+import { Show } from '@clerk/nextjs'
 import { ArrowRight, Github } from 'lucide-react'
 import Logo from '@/components/ui/Logo'
 import ThemeToggle from '@/components/ui/ThemeToggle'
@@ -24,7 +24,7 @@ export default function LandingNav() {
             <Github className="h-4 w-4" />
             {t('landing.nav.github')}
           </a>
-          <SignedOut>
+          <Show when="signed-out">
             <a
               href={appUrl('/sign-in')}
               className="hidden rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground focus-ring sm:inline-flex"
@@ -37,8 +37,8 @@ export default function LandingNav() {
             >
               {t('landing.nav.startFree')}
             </a>
-          </SignedOut>
-          <SignedIn>
+          </Show>
+          <Show when="signed-in">
             <a
               href={appUrl('/dashboard')}
               className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-ring"
@@ -46,7 +46,7 @@ export default function LandingNav() {
               {t('landing.nav.goToDashboard')}
               <ArrowRight className="h-4 w-4" />
             </a>
-          </SignedIn>
+          </Show>
         </div>
       </div>
     </nav>
