@@ -3,7 +3,7 @@
 import { cn, compactUnit, type DisplayUnit } from '@/lib/utils'
 
 export function compactCurrency(n: number, currency = 'USD'): string {
-  const sym = currency === 'EUR' ? '€' : '$'
+  const sym = currency === 'AUD' ? 'A$' : currency === 'EUR' ? '€' : '$'
   const sign = n < 0 ? '-' : ''
   const abs = Math.abs(n)
   if (abs >= 1000) {

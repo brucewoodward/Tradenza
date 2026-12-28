@@ -9,17 +9,6 @@ import { t } from '@/i18n'
 import { getUiLocale } from '@/i18n/config'
 import type { DayStatus } from '@/lib/progress-compute'
 
-/**
- * Display currency for every money figure in the Discipline module.
- *
- * USD app-wide for now — account currency is normalised to USD on write (see accountSchema),
- * so every stored amount is already in one currency and these widgets span all accounts.
- * It lives here, threaded as a prop from the two pages, rather than being defaulted inside
- * `formatCurrency` at each call site: when multi-currency lands there is ONE value to
- * replace instead of a hunt through every widget.
- */
-export const DISPLAY_CURRENCY = 'USD'
-
 /** Parse a "yyyy-MM-dd" key as a LOCAL calendar date (never UTC — that shifts the day). */
 function localDate(key: string): Date {
   const [y, m, d] = key.split('-').map(Number)

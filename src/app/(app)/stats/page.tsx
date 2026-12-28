@@ -1,3 +1,4 @@
+import MixedCurrencies from '@/components/accounts/MixedCurrencies'
 import { Suspense } from 'react'
 import { getTradeStats } from '@/lib/actions/stats'
 import { hasAnyTrades } from '@/lib/actions/trades'
@@ -26,6 +27,7 @@ export default async function StatsPage() {
 
 async function StatsContent() {
   const data = await getTradeStats()
+  if (!data) return <MixedCurrencies />
   return <StatsClient data={data} />
 }
 

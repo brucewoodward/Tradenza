@@ -1,3 +1,5 @@
+import { selectedCurrency } from '@/lib/report-currency'
+import MixedCurrencies from '@/components/accounts/MixedCurrencies'
 import { getDashboardWidgetData, getDashboardTemplates, getCalendarData } from '@/lib/actions/dashboard'
 import { getOnboardingStatus } from '@/lib/onboarding'
 import { dayKeyInTz } from '@/lib/date-tz'
@@ -13,6 +15,8 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = { title: t('meta.dashboard') }
 
 export default async function DashboardPage() {
+  const currency = await selectedCurrency()
+  if (!currency) return <MixedCurrencies />
   const [data, dashboards, filters, onboarding, settings] = await Promise.all([
     getDashboardWidgetData(),
     getDashboardTemplates(),
@@ -43,7 +47,7 @@ export default async function DashboardPage() {
       <DashboardClient
         data={data}
         calendarInitial={calendarInitial}
-        currency="USD"
+        currency={currency}
         unit={filters.unit}
         layout={dashboards.layout}
         activeTemplate={dashboards.active}

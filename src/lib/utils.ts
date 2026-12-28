@@ -81,7 +81,7 @@ export function compactUnit(value: number, unit: DisplayUnit, currency = 'USD'):
   const sign = value < 0 ? '-' : ''
   const a = Math.abs(value)
   if (unit === 'r') return `${sign}${a.toFixed(a >= 100 ? 0 : 1)}R`
-  const sym = currency === 'EUR' ? '€' : '$'
+  const sym = currency === 'AUD' ? 'A$' : currency === 'EUR' ? '€' : '$'
   if (a >= 1000) return `${sign}${sym}${(a / 1000).toFixed(1)}K`
   return `${sign}${sym}${a.toFixed(0)}`
 }

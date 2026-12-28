@@ -1,4 +1,6 @@
 'use client'
+import CurrencySelect from '@/components/accounts/CurrencySelect'
+import { accountCurrency } from '@/lib/account-currency'
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
@@ -21,7 +23,6 @@ import {
   ArrowRightLeft,
   X,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { t, tRich } from '@/i18n'
 import { useConfirm } from '@/components/providers/ConfirmProvider'
 import Select from '@/components/ui/Select'
@@ -104,7 +105,7 @@ export default function AccountsList({ accounts, title, subtitle }: AccountsList
       accountSize: a.accountSize ? Number(a.accountSize) : '',
       phase: a.phase ?? '',
       startingBalance: a.startingBalance ? Number(a.startingBalance) : '',
-      currency: a.currency,
+      currency: accountCurrency.parse(a.currency),
     })
   }
 
@@ -426,8 +427,17 @@ export default function AccountsList({ accounts, title, subtitle }: AccountsList
               </div>
               <div>
                 <label className={labelClass}>{t('accounts.currency')}</label>
-                {/* USD-only for now — locked so all amounts stay in one currency. */}
-                <input value="USD" readOnly disabled aria-readonly className={cn(inputClass, 'opacity-70')} />
+                <CurrencySelect
+                  className={inputClass}
+                  value={form.currency}
+                  onChange={(currency) => setForm({ ...form, currency })}
+                />
+                {editing.currency !== form.currency && (
+                  <p role="status" className="mt-2 text-xs text-muted-foreground">
+                    This changes the currency label for the balance and all existing trades. Amounts stay the same. No
+                    exchange rate is applied.
+                  </p>
+                )}
               </div>
             </div>
           </div>

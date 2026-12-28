@@ -1,3 +1,5 @@
+import { selectedCurrency } from '@/lib/report-currency'
+import MixedCurrencies from '@/components/accounts/MixedCurrencies'
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { getStrategyOverview } from '@/lib/actions/strategies'
@@ -31,6 +33,15 @@ async function StrategiesContent({ initialTab }: { initialTab: StrategiesTab }) 
   // Only the setups list is loaded here; the other tabs fetch their heavier data when
   // first opened. `filtersKey` changes on every header-filter change, which is what tells
   // those client tabs to refetch instead of freezing at the filter active on load.
+  const currency = await selectedCurrency()
+  if (!currency) return <MixedCurrencies />
   const [strategies, filters] = await Promise.all([getStrategyOverview(), readGlobalFilters()])
-  return <StrategiesClient strategies={strategies} initialTab={initialTab} filtersKey={JSON.stringify(filters)} />
+  return (
+    <StrategiesClient
+      currency={currency}
+      strategies={strategies}
+      initialTab={initialTab}
+      filtersKey={JSON.stringify(filters)}
+    />
+  )
 }

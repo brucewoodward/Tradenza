@@ -5,6 +5,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { t } from '@/i18n'
+import { accountCurrency } from '@/lib/account-currency'
 import { uuid } from '@/lib/validation'
 import { runAtomic } from '@/lib/db/atomic'
 import { cleanupOrphanedImages, tradeImageKeys } from '@/lib/orphan-images'
@@ -35,16 +36,10 @@ const accountSchema = z.object({
   firm: z.string().trim().max(60).optional().or(z.literal('')),
   broker: z.string().trim().max(60).optional().or(z.literal('')),
   timezone: z.string().trim().max(60).optional().or(z.literal('')),
-  accountSize: z.coerce.number().min(0).optional().or(z.literal('')),
+  accountSize: z.literal('').or(z.coerce.number().min(0)).optional(),
   phase: z.string().trim().max(40).optional().or(z.literal('')),
-  startingBalance: z.coerce.number().optional().or(z.literal('')),
-  // USD-only for now: whatever the client sends is normalised to USD so every
-  // amount is in one currency and P&L can be summed correctly. Multi-currency is
-  // a deliberate future step (would need per-currency aggregation + FX).
-  currency: z
-    .string()
-    .optional()
-    .transform(() => 'USD'),
+  startingBalance: z.literal('').or(z.coerce.number()).optional(),
+  currency: accountCurrency,
 })
 
 export type AccountInput = z.infer<typeof accountSchema>
@@ -136,34 +131,36 @@ export const ensureDefaultAccount = authedAction([], async ({ userId }): Promise
   return def!.id
 })
 
-export const createAccount = mutationAction([accountSchema], async ({ userId }, v) => {
-  const existingCount = await db
-    .select({ count: sql<number>`count(*)`.mapWith(Number) })
-    .from(accounts)
-    .where(eq(accounts.userId, userId))
+export const createAccount = mutationAction(
+  [accountSchema.extend({ currency: accountCurrency.default('USD') })],
+  async ({ userId }, v) => {
+    const existingCount = await db
+      .select({ count: sql<number>`count(*)`.mapWith(Number) })
+      .from(accounts)
+      .where(eq(accounts.userId, userId))
 
-  const isFirst = existingCount[0].count === 0
+    const isFirst = existingCount[0].count === 0
 
-  const [account] = await db
-    .insert(accounts)
-    .values({
-      userId,
-      name: v.name,
-      firm: v.firm || null,
-      broker: v.broker || null,
-      timezone: v.timezone || null,
-      accountSize: v.accountSize === '' || v.accountSize === undefined ? null : String(v.accountSize),
-      phase: v.phase || null,
-      startingBalance: v.startingBalance === '' || v.startingBalance === undefined ? null : String(v.startingBalance),
-      currency: v.currency,
-      isDefault: isFirst,
-    })
-    .returning()
+    const [account] = await db
+      .insert(accounts)
+      .values({
+        userId,
+        name: v.name,
+        firm: v.firm || null,
+        broker: v.broker || null,
+        timezone: v.timezone || null,
+        accountSize: v.accountSize === '' || v.accountSize === undefined ? null : String(v.accountSize),
+        phase: v.phase || null,
+        startingBalance: v.startingBalance === '' || v.startingBalance === undefined ? null : String(v.startingBalance),
+        currency: v.currency,
+        isDefault: isFirst,
+      })
+      .returning()
 
-  revalidatePath('/accounts')
-  revalidatePath('/trades')
-  return { success: true, account }
-})
+    revalidatePath('/', 'layout')
+    return { success: true, account }
+  },
+)
 
 export const updateAccount = mutationAction([uuid, accountSchema], async ({ userId }, id, v) => {
   const [account] = await db
@@ -182,8 +179,7 @@ export const updateAccount = mutationAction([uuid, accountSchema], async ({ user
     .where(and(eq(accounts.id, id), eq(accounts.userId, userId)))
     .returning()
 
-  revalidatePath('/accounts')
-  revalidatePath('/trades')
+  revalidatePath('/', 'layout')
   return { success: true, account }
 })
 

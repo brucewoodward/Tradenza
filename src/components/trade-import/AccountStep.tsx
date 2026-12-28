@@ -1,4 +1,6 @@
 'use client'
+import CurrencySelect from '@/components/accounts/CurrencySelect'
+import { currencyForBroker } from '@/lib/account-currency'
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -28,7 +30,11 @@ const emptyForm: AccountInput = {
 
 export default function AccountStep({ brokerId, brokerName }: { brokerId: string; brokerName: string | null }) {
   const router = useRouter()
-  const [form, setForm] = useState<AccountInput>({ ...emptyForm, firm: brokerName ?? '' })
+  const [form, setForm] = useState<AccountInput>({
+    ...emptyForm,
+    currency: currencyForBroker(brokerId),
+    firm: brokerName ?? '',
+  })
   const [saving, setSaving] = useState(false)
   const [balanceEdited, setBalanceEdited] = useState(false)
 
@@ -119,8 +125,11 @@ export default function AccountStep({ brokerId, brokerName }: { brokerId: string
             </div>
             <div>
               <label className={labelClass}>{t('accounts.currency')}</label>
-              {/* USD-only for now — locked so all amounts stay in one currency. */}
-              <input value="USD" readOnly disabled aria-readonly className={cn(inputClass, 'opacity-70')} />
+              <CurrencySelect
+                className={inputClass}
+                value={form.currency}
+                onChange={(currency) => setForm({ ...form, currency })}
+              />
             </div>
           </div>
         </div>

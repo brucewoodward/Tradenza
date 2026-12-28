@@ -42,13 +42,17 @@ export default async function AddTradeDetailPage({
         </Link>
         <h1 className="text-xl font-semibold tracking-tight">{t('tradingAccounts.addTrade')}</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          {t('addTrades.manual.intoAccount')} <span className="font-medium text-foreground">{account.name}</span>
+          {t('addTrades.manual.intoAccount')}{' '}
+          <span className="font-medium text-foreground">
+            {account.name} · {account.currency}
+          </span>
         </p>
       </div>
 
       <AddTradePanel
         broker={broker}
         accountId={account.id}
+        currency={account.currency}
         defaultTimezone={account.timezone || settings.timezone || FALLBACK_TIMEZONE}
         initialMode={initialMode}
       />

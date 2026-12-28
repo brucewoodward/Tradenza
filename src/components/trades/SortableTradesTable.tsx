@@ -32,6 +32,7 @@ function pnlClass(v: number | null): string | undefined {
 }
 
 interface Props {
+  currency?: string
   trades: TradeTableRow[]
   storageKey: string
   /** i18n prefix for column labels, e.g. `strategies.detail.columns` */
@@ -45,7 +46,7 @@ interface Props {
 const pendingCount = (r: TradeTableRow): number =>
   r.reviewLocked ? 0 : (r.review ?? []).filter((s) => s.applicable && !s.reviewed).length
 
-export default function SortableTradesTable({ trades, storageKey, columnsKey, rowBasePath }: Props) {
+export default function SortableTradesTable({ currency = 'USD', trades, storageKey, columnsKey, rowBasePath }: Props) {
   const router = useRouter()
   const showReview = trades.some((r) => r.review && r.review.some((s) => s.applicable))
 
@@ -111,10 +112,10 @@ export default function SortableTradesTable({ trades, storageKey, columnsKey, ro
         // Trades without a P&L sort to the bottom of a descending list.
         sortValue: (r) => r.netPnl ?? Number.NEGATIVE_INFINITY,
         cellClassName: (r) => cn('tabular-nums', pnlClass(r.netPnl)),
-        cell: (r) => (r.netPnl === null ? '—' : formatCurrency(r.netPnl)),
+        cell: (r) => (r.netPnl === null ? '—' : formatCurrency(r.netPnl, currency)),
       },
     ]
-  }, [columnsKey, showReview, rowBasePath])
+  }, [columnsKey, showReview, rowBasePath, currency])
 
   return (
     <DataTable

@@ -1,7 +1,8 @@
+import { selectedCurrency } from '@/lib/report-currency'
+import MixedCurrencies from '@/components/accounts/MixedCurrencies'
 import { notFound } from 'next/navigation'
 import { getDayProgress, getDailyNote, getTodayKey } from '@/lib/actions/progress'
 import { dayIsOpen } from '@/lib/progress-compute'
-import { DISPLAY_CURRENCY } from '@/lib/progress-format'
 import { getDayDetail } from '@/lib/actions/dashboard'
 import DayReviewClient from '@/components/progress/DayReviewClient'
 import { t } from '@/i18n'
@@ -18,6 +19,8 @@ export default async function DayReviewPage({ params }: { params: Promise<{ date
   const { date } = await params
   if (!DATE_RE.test(date)) notFound()
 
+  const currency = await selectedCurrency()
+  if (!currency) return <MixedCurrencies />
   const [today, detail, dayProgress, note] = await Promise.all([
     getTodayKey(),
     getDayDetail(date),
@@ -41,7 +44,7 @@ export default async function DayReviewPage({ params }: { params: Promise<{ date
       initialConfirmed={dayProgress.confirmed}
       withinHistory={dayProgress.withinHistory}
       note={note}
-      currency={DISPLAY_CURRENCY}
+      currency={currency}
     />
   )
 }

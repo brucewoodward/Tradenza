@@ -1,3 +1,5 @@
+import { selectedCurrency } from '@/lib/report-currency'
+import MixedCurrencies from '@/components/accounts/MixedCurrencies'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
@@ -25,6 +27,8 @@ function pnlClass(v: number): string | undefined {
 
 export default async function StrategyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  const currency = await selectedCurrency()
+  if (!currency) return <MixedCurrencies />
   const detail = await getStrategyDetail(id)
   if (!detail) notFound()
 
@@ -84,11 +88,14 @@ export default async function StrategyDetailPage({ params }: { params: Promise<{
         <Tile label={t('strategies.stats.trades')} value={String(stats.totalTrades)} />
         <Tile
           label={t('strategies.stats.netPnl')}
-          value={formatCurrency(stats.totalPnl)}
+          value={formatCurrency(stats.totalPnl, currency)}
           valueClass={pnlClass(stats.totalPnl)}
         />
         <Tile label={t('strategies.stats.winRate')} value={hasData ? `${Math.round(stats.winPct)}%` : '—'} />
-        <Tile label={t('strategies.stats.expectancy')} value={hasData ? formatCurrency(stats.tradeExpectancy) : '—'} />
+        <Tile
+          label={t('strategies.stats.expectancy')}
+          value={hasData ? formatCurrency(stats.tradeExpectancy, currency) : '—'}
+        />
         <Tile label={t('strategies.stats.avgR')} value={hasData ? `${stats.avgRealizedR.toFixed(2)}R` : '—'} />
         <Tile
           label={t('strategies.stats.profitFactor')}
@@ -112,7 +119,7 @@ export default async function StrategyDetailPage({ params }: { params: Promise<{
           </div>
           <VerdictBanner verdict={adherence.verdict} />
           {adherence.blocks.map((block) => (
-            <BlockSection key={block.block} analytics={block} />
+            <BlockSection currency={currency} key={block.block} analytics={block} />
           ))}
         </div>
       )}
@@ -122,7 +129,7 @@ export default async function StrategyDetailPage({ params }: { params: Promise<{
         <div className="mb-4">
           <h2 className="mb-3 text-sm font-semibold">{t('strategies.detail.equity')}</h2>
           <div className="h-64 rounded-xl border border-border bg-card p-3">
-            <StrategyEquityChart data={curve} />
+            <StrategyEquityChart currency={currency} data={curve} />
           </div>
         </div>
       )}
@@ -136,6 +143,7 @@ export default async function StrategyDetailPage({ params }: { params: Promise<{
           </div>
         ) : (
           <SortableTradesTable
+            currency={currency}
             trades={recentTrades}
             storageKey="tradenza-strategy-trades-sort"
             columnsKey="strategies.detail.columns"

@@ -1,7 +1,8 @@
 'use server'
 
 import { db, accounts, trades, tradeTags, importLogs } from '@/lib/db'
-import { and, eq, gte, desc, inArray } from 'drizzle-orm'
+import { tnSerials } from '@/lib/trade-nation-ids'
+import { and, eq, like, gte, desc, inArray } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { calculatePnl } from '@/lib/utils'
@@ -249,6 +250,7 @@ export const saveManualTrade = mutationAction([manualTradeSchema], async ({ user
 })
 
 const csvImportSchema = z.object({
+  source: z.literal('trade-nation').optional(),
   accountId: z.string().uuid(),
   filename: z.string().min(1).max(255),
   timezone: z.string().min(1).max(60),
@@ -273,6 +275,12 @@ export interface WizardImportResult {
 export const importTradesCsv = importAction([csvImportSchema], async ({ userId }, v): Promise<WizardImportResult> => {
   const account = await assertAccountOwnership(userId, v.accountId)
 
+  const nation = v.source === 'trade-nation'
+  if (nation && account.currency !== 'AUD') {
+    throw new ValidationError(
+      'Choose an AUD account for this Trade Nation export. You can edit the currency in Accounts.',
+    )
+  }
   const m = v.mapping
   const dayFirst = fileDayFirst(v.rows, m, ['entryDate', 'exitDate'])
   const resolveDate = (row: Record<string, string>, dateField: string, timeField: string) => {
@@ -296,7 +304,9 @@ export const importTradesCsv = importAction([csvImportSchema], async ({ userId }
     }
   }
 
-  const decimal = fileDecimalSeparator(v.rows, m, ['entryPrice', 'exitPrice', 'quantity', 'fees', 'grossPnl', 'netPnl'])
+  const decimal = nation
+    ? '.'
+    : fileDecimalSeparator(v.rows, m, ['entryPrice', 'exitPrice', 'quantity', 'fees', 'grossPnl', 'netPnl'])
 
   const errors: string[] = []
   let skipped = 0
@@ -389,6 +399,27 @@ export const importTradesCsv = importAction([csvImportSchema], async ({ userId }
   const tradeExternalId = (x: (typeof merged)[number]) => `${x.symbol}_${x.entryDatetime.toISOString()}_${x.direction}`
   const existingIds = await existingExternalIds(userId, v.accountId, merged.map(tradeExternalId))
 
+  if (nation) {
+    if (skipped || unreadableSide)
+      throw new ValidationError('Could not read every Trade Nation exit. No trades were imported.')
+    // Older Python imports keep the broker serials in notes. They survive a
+    // change of import timezone even if the timestamp-based ID has changed.
+    const prior = await db
+      .select({ notes: trades.notes })
+      .from(trades)
+      .where(and(eq(trades.userId, userId), eq(trades.accountId, v.accountId), like(trades.notes, '%TN %')))
+    const seen = new Set(prior.flatMap((row) => tnSerials(row.notes)))
+    for (const trade of merged) {
+      const ids = tnSerials(trade.notes)
+      const found = ids.filter((id) => seen.has(id)).length
+      if (found && found !== ids.length)
+        throw new ValidationError(
+          'Only some exits for TN ' + ids[0] + ' already exist. Check the partial position before importing.',
+        )
+      if (found) existingIds.add(tradeExternalId(trade))
+    }
+  }
+
   // Journal references are resolved once for the whole file rather than per
   // trade, so a hundred trades sharing one setup cost one lookup. Both are
   // no-ops when the file maps neither column, which is every broker export.
@@ -422,7 +453,13 @@ export const importTradesCsv = importAction([csvImportSchema], async ({ userId }
     // Resolve asset class: a symbol matching a known futures contract is always
     // futures (overrides the picker); otherwise honour the asset class chosen for
     // this import, constrained to what the broker supports.
-    const resolvedAssetClass = contractMultiplier(trade.symbol) > 0 ? 'futures' : v.assetClass
+    const resolvedAssetClass = nation
+      ? /^[A-Z]{3}\/[A-Z]{3}$/.test(trade.symbol)
+        ? 'forex'
+        : 'cfd'
+      : contractMultiplier(trade.symbol) > 0
+        ? 'futures'
+        : v.assetClass
     // Per-point value multiplier: futures → contract size, options → 100, else 1.
     // A multiplier column in the file wins: it is what the trade was actually
     // valued at, which the instrument's default only approximates.

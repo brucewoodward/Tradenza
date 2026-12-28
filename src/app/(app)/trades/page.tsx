@@ -1,9 +1,10 @@
+import { activeAccounts, selectedCurrency } from '@/lib/report-currency'
+import MixedCurrencies from '@/components/accounts/MixedCurrencies'
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { ClipboardCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getTrades, hasAnyTrades, countTradesToReview } from '@/lib/actions/trades'
-import { getAccounts } from '@/lib/actions/accounts'
 import { getTagGroups } from '@/lib/actions/tags'
 import { getStrategies } from '@/lib/actions/strategies'
 import { getAllChecklistItems } from '@/lib/actions/adherence'
@@ -26,6 +27,8 @@ export default async function TradesPage({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>
 }) {
+  const currency = await selectedCurrency()
+  if (!currency) return <MixedCurrencies />
   const sp = await searchParams
 
   const num = (v: string | undefined) => {
@@ -53,7 +56,7 @@ export default async function TradesPage({
   const [result, accounts, tagGroups, strategies, stats, curve, settings, hasTrades, toReview, checklistItems] =
     await Promise.all([
       getTrades(filters),
-      getAccounts(),
+      activeAccounts(),
       getTagGroups(),
       getStrategies(),
       getDashboardStats(),
@@ -88,7 +91,7 @@ export default async function TradesPage({
           </Link>
         </div>
       )}
-      <TradesStatsCards stats={stats} curve={curve} />
+      <TradesStatsCards currency={currency} stats={stats} curve={curve} />
       {/* The review row: the queue chip on the left, and — since the table is about to
           show G/S/E chips — what the letters mean on the right, said once per page. */}
       {(toReview > 0 || filters.review === 'pending' || checklistItems.length > 0) && (
@@ -99,6 +102,7 @@ export default async function TradesPage({
       )}
       <Suspense fallback={null}>
         <TradesTableClient
+          currency={currency}
           checklistItems={checklistItems}
           trades={result.trades}
           total={result.total}

@@ -19,14 +19,14 @@ import { t } from '@/i18n'
 // table is withheld below ITEM_STATS_MIN_SAMPLE — compare a dozen criteria at once and
 // some separate by chance.
 
-const asMoney = (v: number | null): string => (v === null ? '—' : formatCurrency(v))
+const asMoney = (v: number | null, currency: string): string => (v === null ? '—' : formatCurrency(v, currency))
 
 function pnlClass(v: number | null): string | undefined {
   if (v === null || v === 0) return undefined
   return v > 0 ? 'text-profit' : 'text-loss'
 }
 
-export default function BlockSection({ analytics }: { analytics: BlockAnalytics }) {
+export default function BlockSection({ analytics, currency }: { currency: string; analytics: BlockAnalytics }) {
   const meta = blockMeta(analytics.block)
   if (analytics.applicableTrades === 0 && analytics.items.length === 0) return null
 
@@ -80,7 +80,7 @@ export default function BlockSection({ analytics }: { analytics: BlockAnalytics 
               </TableHead>
               <TableBody>
                 {analytics.items.map((item) => (
-                  <CriterionRow key={item.itemId} item={item} />
+                  <CriterionRow currency={currency} key={item.itemId} item={item} />
                 ))}
               </TableBody>
             </Table>
@@ -94,7 +94,7 @@ export default function BlockSection({ analytics }: { analytics: BlockAnalytics 
   )
 }
 
-function CriterionRow({ item }: { item: ItemPerformance }) {
+function CriterionRow({ item, currency }: { currency: string; item: ItemPerformance }) {
   const skipped = item.total - item.followed
   // Under MIN_SAMPLE the side is faded: shown for completeness, not to act on.
   const followedThin = item.followed < MIN_SAMPLE
@@ -131,13 +131,13 @@ function CriterionRow({ item }: { item: ItemPerformance }) {
         align="right"
         className={cn('px-3 py-2 tabular-nums', followedThin ? thin : pnlClass(item.avgPnlFollowed))}
       >
-        {asMoney(item.avgPnlFollowed)}
+        {asMoney(item.avgPnlFollowed, currency)}
       </TableCell>
       <TableCell
         align="right"
         className={cn('py-2 pl-3 pr-0 tabular-nums', skippedThin ? thin : pnlClass(item.avgPnlMissed))}
       >
-        {asMoney(item.avgPnlMissed)}
+        {asMoney(item.avgPnlMissed, currency)}
       </TableCell>
     </TableRow>
   )

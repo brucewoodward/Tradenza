@@ -58,7 +58,15 @@ const sideBg: Record<ExecutionSide, string> = {
 const positionOf = (rows: Row[]) =>
   positionState(rows.map((r) => ({ time: new Date(r.datetime).getTime(), side: r.side, quantity: num(r.qty) })))
 
-export default function ExecutionsEditor({ trade, executions }: { trade: Trade; executions: NormalizedExecution[] }) {
+export default function ExecutionsEditor({
+  trade,
+  executions,
+  currency = 'USD',
+}: {
+  currency?: string
+  trade: Trade
+  executions: NormalizedExecution[]
+}) {
   const router = useRouter()
   const confirm = useConfirm()
 
@@ -345,7 +353,7 @@ export default function ExecutionsEditor({ trade, executions }: { trade: Trade; 
               grossPnl === null ? 'text-muted-foreground' : grossPnl >= 0 ? 'text-profit' : 'text-loss',
             )}
           >
-            {grossPnl !== null ? formatCurrency(grossPnl) : '—'}
+            {grossPnl !== null ? formatCurrency(grossPnl, currency) : '—'}
           </span>
         </div>
       </div>

@@ -32,13 +32,17 @@ export default async function UploadPage({
           <p className="text-xs font-medium text-muted-foreground">{t('addTrades.eyebrow')}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{t('addTrades.upload.title')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {t('addTrades.manual.intoAccount')} <span className="font-medium text-foreground">{account.name}</span>
+            {t('addTrades.manual.intoAccount')}{' '}
+            <span className="font-medium text-foreground">
+              {account.name} · {account.currency}
+            </span>
           </p>
         </div>
         <div className="mt-10">
           <UploadStep
             broker={broker}
             accountId={account.id}
+            currency={account.currency}
             defaultTimezone={account.timezone || settings.timezone || FALLBACK_TIMEZONE}
           />
         </div>

@@ -5,6 +5,7 @@ import { eq, and, gte, lte, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { calcMaxDrawdown, calcProfitFactor, calcWinRate } from '@/lib/utils'
 import type { DashboardStats, PnlDataPoint, SymbolStats, StatsData } from '@/types'
+import { selectedCurrency } from '@/lib/report-currency'
 import { readGlobalFilters } from '@/lib/global-filters'
 import { readGlobalSettings } from '@/lib/global-settings'
 import { generalConditions } from './filter-sql'
@@ -202,7 +203,9 @@ export const getSymbolStats = authedAction([], async ({ userId }): Promise<Symbo
     .slice(0, 10)
 })
 
-export const getTradeStats = authedAction([], async ({ userId }): Promise<StatsData> => {
+export const getTradeStats = authedAction([], async ({ userId }): Promise<StatsData | null> => {
+  const currency = await selectedCurrency()
+  if (!currency) return null
   const gf = await readGlobalFilters()
   const cfg = (await readGlobalSettings()).breakeven
 
@@ -263,6 +266,6 @@ export const getTradeStats = authedAction([], async ({ userId }): Promise<StatsD
     net: computeBundle(mapped, 'net', cfg),
     openTrades,
     dateRangeLabel,
-    currency: 'USD',
+    currency,
   }
 })

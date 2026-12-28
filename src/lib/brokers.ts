@@ -145,6 +145,14 @@ export const BROKERS: Broker[] = [
     popular: true,
   },
   {
+    id: 'trade-nation',
+    name: 'Trade Nation',
+    short: 'TN',
+    className: 'bg-teal-500/20 text-teal-300',
+    assets: ['cfd', 'forex'],
+    popular: true,
+  },
+  {
     id: 'tradelocker',
     name: 'TradeLocker',
     short: 'T',

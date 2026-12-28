@@ -60,6 +60,7 @@ export default function TradeStatsPanel({
   trade,
   executions,
   accountName,
+  currency = 'USD',
   candlesResult,
   tab,
   onTabChange,
@@ -72,6 +73,7 @@ export default function TradeStatsPanel({
   trade: Trade
   executions: NormalizedExecution[]
   accountName: string | null
+  currency?: string
   candlesResult?: CandlesResult | null
   tab: SidebarTab
   onTabChange: (tab: SidebarTab) => void
@@ -285,8 +287,9 @@ export default function TradeStatsPanel({
         })
       : null
   const excursionTitle = excursion
-    ? `MAE −${formatCurrency(excursion.maeMoney ?? excursion.maePoints)} · MFE +${formatCurrency(
+    ? `MAE −${formatCurrency(excursion.maeMoney ?? excursion.maePoints, currency)} · MFE +${formatCurrency(
         excursion.mfeMoney ?? excursion.mfePoints,
+        currency,
       )}`
     : undefined
 
@@ -360,12 +363,12 @@ export default function TradeStatsPanel({
       />
     ) : null,
     'row.multiplier': <Row label={t('trades.detail.stats.multiplier')} value={mult !== 1 ? mult : null} />,
-    'row.commissions': <Row label={t('trades.detail.stats.commissions')} value={formatCurrency(fees)} />,
+    'row.commissions': <Row label={t('trades.detail.stats.commissions')} value={formatCurrency(fees, currency)} />,
     'row.netRoi': (
       <Row label={t('trades.detail.stats.netRoi')} value={netRoi !== null ? formatPercent(netRoi, 2) : null} />
     ),
     'row.grossPnl': (
-      <Row label={t('trades.detail.grossPnl')} value={grossPnl !== null ? formatCurrency(grossPnl) : null} />
+      <Row label={t('trades.detail.grossPnl')} value={grossPnl !== null ? formatCurrency(grossPnl, currency) : null} />
     ),
   }
 
@@ -373,13 +376,13 @@ export default function TradeStatsPanel({
     'row.initialTarget': (
       <Row
         label={t('trades.detail.risk.initialTarget')}
-        value={<span className="text-profit">{formatCurrency(targetUsd)}</span>}
+        value={<span className="text-profit">{formatCurrency(targetUsd, currency)}</span>}
       />
     ),
     'row.tradeRisk': (
       <Row
         label={t('trades.detail.risk.tradeRisk')}
-        value={<span className="text-loss">-{formatCurrency(riskUsd)}</span>}
+        value={<span className="text-loss">-{formatCurrency(riskUsd, currency)}</span>}
       />
     ),
     'row.plannedR': (
@@ -430,7 +433,7 @@ export default function TradeStatsPanel({
                   runningPnl[runningPnl.length - 1] >= 0 ? 'text-profit' : 'text-loss',
                 )}
               >
-                {formatCurrency(runningPnl[runningPnl.length - 1])}
+                {formatCurrency(runningPnl[runningPnl.length - 1], currency)}
               </span>
             )}
           </div>
@@ -457,6 +460,7 @@ export default function TradeStatsPanel({
           <SectionTitle icon={<Target className="h-3.5 w-3.5 text-profit" />} label={t('trades.detail.takeProfit')} />
         </div>
         <LegEditor
+          currency={currency}
           legs={profitTargets}
           mode={targetMode}
           onModeChange={setTargetMode}
@@ -473,6 +477,7 @@ export default function TradeStatsPanel({
           <SectionTitle icon={<Shield className="h-3.5 w-3.5 text-loss" />} label={t('trades.detail.stopLoss')} />
         </div>
         <LegEditor
+          currency={currency}
           legs={stopLosses}
           mode={stopMode}
           onModeChange={setStopMode}
@@ -530,7 +535,7 @@ export default function TradeStatsPanel({
       {tab === 'playbook' ? (
         playbookSlot
       ) : tab === 'executions' ? (
-        <ExecutionsEditor trade={trade} executions={executions} />
+        <ExecutionsEditor currency={currency} trade={trade} executions={executions} />
       ) : (
         <>
           {/* ── Header: Net P&L + rating + account ── */}
@@ -551,7 +556,7 @@ export default function TradeStatsPanel({
                       netPnl === null ? '' : netPnl >= 0 ? 'text-profit' : 'text-loss',
                     )}
                   >
-                    {netPnl !== null ? formatCurrency(netPnl) : '—'}
+                    {netPnl !== null ? formatCurrency(netPnl, currency) : '—'}
                   </p>
                 </div>
               </div>

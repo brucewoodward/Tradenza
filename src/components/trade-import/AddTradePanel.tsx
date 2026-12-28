@@ -13,11 +13,13 @@ export type AddTradeMode = 'manual' | 'upload'
 export default function AddTradePanel({
   broker,
   accountId,
+  currency,
   defaultTimezone,
   initialMode,
 }: {
   broker: Broker
   accountId: string
+  currency: string
   defaultTimezone: string
   initialMode: AddTradeMode
 }) {
@@ -50,7 +52,7 @@ export default function AddTradePanel({
       {mode === 'manual' ? (
         <ManualEntry brokerId={broker.id} accountId={accountId} cancelHref="/add-trade" />
       ) : (
-        <UploadStep broker={broker} accountId={accountId} defaultTimezone={defaultTimezone} />
+        <UploadStep currency={currency} broker={broker} accountId={accountId} defaultTimezone={defaultTimezone} />
       )}
     </div>
   )

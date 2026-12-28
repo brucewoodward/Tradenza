@@ -35,7 +35,7 @@ interface Props {
   trade: Trade & {
     tradeTags: { tag: { id: string; name: string; color: string } }[]
     screenshots: { id: string; url: string; label: string | null }[]
-    account?: { id: string; name: string } | null
+    account?: { id: string; name: string; currency: string } | null
     strategy?: { id: string; name: string; color: string } | null
   }
   tagGroups: TagGroupWithValues[]
@@ -162,6 +162,7 @@ export default function TradeDetailClient({
           <TradeStatsPanel
             trade={trade}
             executions={executions}
+            currency={trade.account?.currency}
             accountName={trade.account?.name ?? null}
             candlesResult={candles}
             tab={sidebarTab}

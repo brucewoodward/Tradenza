@@ -1,6 +1,6 @@
 'use server'
 
-import { db, progressRules, progressRuleSchedules, ruleCompletions, dailyCheckins, trades } from '@/lib/db'
+import { db, accounts, progressRules, progressRuleSchedules, ruleCompletions, dailyCheckins, trades } from '@/lib/db'
 import { runAtomic } from '@/lib/db/atomic'
 import { and, eq, sql, gte, lte, lt, isNull, inArray } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -9,6 +9,7 @@ import { t, tList } from '@/i18n'
 import { uuid, uuidArray, dateKey, year as yearSchema } from '@/lib/validation'
 import { authedAction, mutationAction } from '@/lib/safe-action'
 import { NotFoundError, ValidationError } from '@/lib/action-errors'
+import { readGlobalFilters } from '@/lib/global-filters'
 import { readGlobalSettings } from '@/lib/global-settings'
 import { dayKeyInTz, shiftDay } from '@/lib/date-tz'
 import {
@@ -54,13 +55,24 @@ import { sanitizeRichTextValue } from '@/lib/rich-text'
 import { cleanupOrphanedImages } from '@/lib/orphan-images'
 import { r2KeysFromHtml } from '@/lib/r2-keys'
 
-// NOTE — the global header filters (account, date range, $/R unit) are deliberately
-// NOT read here. Discipline records the trader's process, not a slice of trades:
-// rules and check-ins belong to the user rather than to an account, and the heatmap,
-// streaks and schedules only mean anything over an unbroken calendar. Everything below
-// therefore spans every account and its own fixed window (365 days / the selected
-// year). The known caveat is the P&L correlation, which sums net P&L across accounts —
-// account-scoped correlation would need its own, explicit control on the page.
+// Rules, streaks and check-ins remain user-wide. Only the money correlations
+// follow the account selector, so they use the unit shown on the report.
+async function pnlAccounts(userId: string) {
+  const { accountIds } = await readGlobalFilters()
+  return inArray(
+    trades.accountId,
+    db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.userId, userId),
+          eq(accounts.archived, false),
+          accountIds?.length ? inArray(accounts.id, accountIds) : undefined,
+        ),
+      ),
+  )
+}
 
 async function todayKey(): Promise<string> {
   const { timezone } = await readGlobalSettings()
@@ -1198,7 +1210,14 @@ export const getProgressStats = authedAction([], async ({ userId }): Promise<Pro
     db
       .select({ e: trades.entryDatetime, p: trades.netPnl, risk: trades.riskAmount })
       .from(trades)
-      .where(and(eq(trades.userId, userId), gte(trades.entryDatetime, pnlFromUtc), lt(trades.entryDatetime, pnlToUtc))),
+      .where(
+        and(
+          eq(trades.userId, userId),
+          await pnlAccounts(userId),
+          gte(trades.entryDatetime, pnlFromUtc),
+          lt(trades.entryDatetime, pnlToUtc),
+        ),
+      ),
     loadScheduleHistory(userId),
   ])
 
@@ -2494,7 +2513,14 @@ export const getHabitPerformance = authedAction([], async ({ userId }): Promise<
     db
       .select({ e: trades.entryDatetime, p: trades.netPnl })
       .from(trades)
-      .where(and(eq(trades.userId, userId), gte(trades.entryDatetime, pnlFromUtc), lt(trades.entryDatetime, pnlToUtc))),
+      .where(
+        and(
+          eq(trades.userId, userId),
+          await pnlAccounts(userId),
+          gte(trades.entryDatetime, pnlFromUtc),
+          lt(trades.entryDatetime, pnlToUtc),
+        ),
+      ),
     db
       .select({ date: dailyCheckins.date, away: dailyCheckins.away, awayScope: dailyCheckins.awayScope })
       .from(dailyCheckins)

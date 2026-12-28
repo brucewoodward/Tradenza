@@ -17,6 +17,7 @@ function decimalsOf(n: number): number {
 }
 
 export default function LegEditor({
+  currency,
   legs,
   mode,
   onModeChange,
@@ -28,6 +29,7 @@ export default function LegEditor({
   kind,
   onChange,
 }: {
+  currency: string
   legs: RiskPlanLeg[]
   mode: LegMode
   onModeChange: (mode: LegMode) => void
@@ -124,7 +126,7 @@ export default function LegEditor({
           options={[
             { value: 'ticks', label: t('trades.detail.risk.unitTicks') },
             ...(priceAvailable ? [{ value: 'price', label: t('trades.detail.risk.unitPrice') }] : []),
-            ...(moneyAvailable ? [{ value: 'money', label: t('trades.detail.risk.unitMoney') }] : []),
+            ...(moneyAvailable ? [{ value: 'money', label: currency }] : []),
           ]}
         />
       </div>

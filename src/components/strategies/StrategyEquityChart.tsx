@@ -5,7 +5,13 @@ import { useChartColors, makeTooltipStyle } from '@/components/dashboard/widgets
 import { formatCurrency } from '@/lib/utils'
 
 // Cumulative net-P&L (equity) curve for a single strategy.
-export default function StrategyEquityChart({ data }: { data: { i: number; value: number }[] }) {
+export default function StrategyEquityChart({
+  data,
+  currency,
+}: {
+  currency: string
+  data: { i: number; value: number }[]
+}) {
   const c = useChartColors()
   const positive = (data.at(-1)?.value ?? 0) >= 0
   const stroke = positive ? c.profit : c.loss
@@ -21,11 +27,11 @@ export default function StrategyEquityChart({ data }: { data: { i: number; value
         </defs>
         <CartesianGrid stroke={c.grid} strokeDasharray="3 3" vertical={false} />
         <XAxis dataKey="i" hide />
-        <YAxis stroke={c.axis} fontSize={11} width={72} tickFormatter={(v) => formatCurrency(Number(v))} />
+        <YAxis stroke={c.axis} fontSize={11} width={72} tickFormatter={(v) => formatCurrency(Number(v), currency)} />
         <ReferenceLine y={0} stroke={c.axis} strokeDasharray="2 2" />
         <Tooltip
           contentStyle={makeTooltipStyle(c)}
-          formatter={(v: number) => [formatCurrency(v), 'Cumulative']}
+          formatter={(v: number) => [formatCurrency(v, currency), 'Cumulative']}
           labelFormatter={() => ''}
         />
         <Area type="monotone" dataKey="value" stroke={stroke} strokeWidth={2} fill="url(#strategy-equity)" />

@@ -1,3 +1,5 @@
+import { selectedCurrency } from '@/lib/report-currency'
+import MixedCurrencies from '@/components/accounts/MixedCurrencies'
 import { Suspense } from 'react'
 import {
   getRules,
@@ -14,7 +16,6 @@ import {
 import ProgressClient from '@/components/progress/ProgressClient'
 import { DisciplineLayoutSkeleton } from '@/components/progress/DisciplineSkeletons'
 import { t } from '@/i18n'
-import { DISPLAY_CURRENCY } from '@/lib/progress-format'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = { title: t('meta.progress') }
@@ -77,6 +78,8 @@ export default async function ProgressPage({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>
 }) {
+  const currency = await selectedCurrency()
+  if (!currency) return <MixedCurrencies />
   const sp = await searchParams
   const initialTab = sp.tab === 'rules' ? 'rules' : sp.tab === 'habits' ? 'habits' : 'overview'
   const [today, rules] = await Promise.all([getTodayKey(), getRules()])
@@ -98,7 +101,7 @@ export default async function ProgressPage({
           initialStats={EMPTY_STATS}
           initialDay={emptyDay(today)}
           initialTab={initialTab}
-          currency={DISPLAY_CURRENCY}
+          currency={currency}
         />
       </div>
     )
@@ -107,18 +110,26 @@ export default async function ProgressPage({
   return (
     <div className="p-4 sm:p-6 animate-in">
       <Suspense fallback={<DisciplineLayoutSkeleton />}>
-        <ProgressOverview rules={rules} today={today} currentYear={currentYear} initialTab={initialTab} />
+        <ProgressOverview
+          currency={currency}
+          rules={rules}
+          today={today}
+          currentYear={currentYear}
+          initialTab={initialTab}
+        />
       </Suspense>
     </div>
   )
 }
 
 async function ProgressOverview({
+  currency,
   rules,
   today,
   currentYear,
   initialTab,
 }: {
+  currency: string
   rules: ProgressRule[]
   today: string
   currentYear: number
@@ -141,7 +152,7 @@ async function ProgressOverview({
       initialStats={stats}
       initialDay={day}
       initialTab={initialTab}
-      currency={DISPLAY_CURRENCY}
+      currency={currency}
     />
   )
 }

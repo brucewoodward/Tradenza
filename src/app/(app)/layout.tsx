@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import Sidebar from '@/components/layout/Sidebar'
 import AppHeader from '@/components/layout/AppHeader'
 import { SidebarProvider } from '@/components/layout/SidebarContext'
-import { getAccounts } from '@/lib/actions/accounts'
+import { activeAccounts } from '@/lib/report-currency'
 import { getTagGroups } from '@/lib/actions/tags'
 import { getTradeSymbols } from '@/lib/actions/trades'
 import { getStrategies } from '@/lib/actions/strategies'
@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await ensureUserRecord(userId)
 
   const [accounts, tagGroups, filters, symbols, strategies, admin, settings] = await Promise.all([
-    getAccounts(),
+    activeAccounts(),
     getTagGroups(),
     readGlobalFilters(),
     getTradeSymbols(),
@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Sidebar isAdmin={admin} />
         <main className="flex-1 overflow-y-auto min-w-0">
           <AppHeader
-            accounts={accounts.map((a) => ({ id: a.id, name: a.name }))}
+            accounts={accounts.map((a) => ({ id: a.id, name: a.name + ' · ' + a.currency }))}
             tagGroups={tagGroups}
             filters={filters}
             symbols={symbols}

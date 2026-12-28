@@ -17,7 +17,7 @@ export const weakestBlockText = (s: StrategyOverviewRow) =>
         pct: Math.round(s.weakestBlock),
       })
 
-export const strategyColumns: DataTableColumn<StrategyOverviewRow>[] = [
+export const strategyColumns = (currency: string): DataTableColumn<StrategyOverviewRow>[] => [
   {
     key: 'name',
     header: t('strategies.list.name'),
@@ -39,7 +39,7 @@ export const strategyColumns: DataTableColumn<StrategyOverviewRow>[] = [
     sortable: true,
     align: 'right',
     cellClassName: (s) => cn('tabular-nums', s.netPnl > 0 ? 'text-profit' : s.netPnl < 0 ? 'text-loss' : undefined),
-    cell: (s) => formatCurrency(s.netPnl),
+    cell: (s) => formatCurrency(s.netPnl, currency),
   },
   {
     key: 'winRate',

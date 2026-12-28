@@ -30,10 +30,12 @@ export type StrategiesTab = 'setups' | 'adherence' | 'criteria'
 const TAB_ID = 'strategies'
 
 export default function StrategiesClient({
+  currency,
   strategies,
   initialTab = 'setups',
   filtersKey,
 }: {
+  currency: string
   strategies: StrategyOverviewRow[]
   initialTab?: StrategiesTab
   /** Changes with the global header filter — forwarded so kept-alive tabs refetch. */
@@ -71,6 +73,7 @@ export default function StrategiesClient({
     localStorage.setItem(VIEW_KEY, v)
   }
 
+  const columns = useMemo(() => strategyColumns(currency), [currency])
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase()
     const filtered = q
@@ -209,7 +212,7 @@ export default function StrategiesClient({
                     <Metric label={t('strategies.stats.trades')} value={String(s.tradeCount)} />
                     <Metric
                       label={t('strategies.stats.netPnl')}
-                      value={formatCurrency(s.netPnl)}
+                      value={formatCurrency(s.netPnl, currency)}
                       valueClass={s.netPnl > 0 ? 'text-profit' : s.netPnl < 0 ? 'text-loss' : undefined}
                     />
                     <Metric label={t('strategies.stats.winRate')} value={winRateText(s)} />
@@ -231,7 +234,7 @@ export default function StrategiesClient({
             onSortChange={(next) => toggleSort(next.by)}
             onRowClick={(s) => router.push(`/strategies/${s.id}`)}
             rowClassName={() => 'group'}
-            columns={strategyColumns}
+            columns={columns}
             actionsClassName="w-20"
             actions={(s) => (
               <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">

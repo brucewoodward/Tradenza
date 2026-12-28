@@ -40,6 +40,7 @@ import { setAccountsFilter } from '@/lib/global-filters'
 import { parseTradeBundle, MAX_BUNDLE_BYTES, type TradeBundle } from '@/lib/trade-bundle'
 import type { BundleImportResult } from '@/lib/actions/import-bundle'
 import BundleImportPanel from '@/components/trades/BundleImportPanel'
+import TradeNationUpload from './TradeNationUpload'
 import ImportResultCard from './ImportResultCard'
 
 const NONE = '__none__'
@@ -69,7 +70,45 @@ const DATE_FIELDS = ['entryDate', 'exitDate', 'datetime']
 // Mirrors FORMAT_SAMPLE_ROWS on the server so both reach the same conclusion.
 const FORMAT_SAMPLE_ROWS = 200
 
-export default function UploadStep({
+export default function UploadStep(props: {
+  currency: string
+  broker: Broker
+  accountId: string
+  defaultTimezone: string
+}) {
+  const [tn, setTn] = useState(props.broker.id === 'trade-nation')
+  return (
+    <>
+      <div className="mb-6 flex items-center gap-3 text-sm">
+        <label htmlFor="file-format">File format</label>
+        <select
+          id="file-format"
+          className="rounded-md border border-border bg-card px-3 py-2"
+          value={tn ? 'tn' : 'standard'}
+          onChange={(e) => setTn(e.target.value === 'tn')}
+        >
+          <option value="standard">Standard CSV or Tradenza backup</option>
+          <option value="tn">Trade Nation (AUD)</option>
+        </select>
+      </div>
+      {tn && props.currency !== 'AUD' ? (
+        <div role="status" className="rounded-xl border border-border bg-card p-5 text-sm">
+          Trade Nation CSV imports use AUD. Choose an AUD account, or edit the currency in{' '}
+          <a className="text-primary underline" href="/accounts">
+            Accounts
+          </a>{' '}
+          if your results are already in Australian dollars.
+        </div>
+      ) : tn ? (
+        <TradeNationUpload key={props.accountId} accountId={props.accountId} />
+      ) : (
+        <StandardUpload {...props} />
+      )}
+    </>
+  )
+}
+
+function StandardUpload({
   broker,
   accountId,
   defaultTimezone,
