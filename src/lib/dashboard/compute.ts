@@ -3,6 +3,7 @@
 // database/auth/runtime — the action just fetches rows and calls buildWidgetData.
 
 import { calcMaxDrawdown, calcProfitFactor, calcWinRate, type DisplayUnit } from '@/lib/utils'
+import { drawdownDuration } from './drawdown-duration'
 import { t } from '@/i18n'
 import { dayKeyInTz, hourInTz, minutesSinceMidnightInTz } from '@/lib/date-tz'
 import {
@@ -99,7 +100,7 @@ export function buildWidgetData(
   if (rows.length === 0) {
     return {
       kpi: emptyKpi(),
-      zella: { score: 0, axes: [] },
+      zella: { score: 0, axes: [], drawdown: drawdownDuration([]) },
       daily: [],
       timePerformance: [],
       durationPerformance: [],
@@ -310,6 +311,7 @@ export function buildWidgetData(
     },
   ]
   const zella: ZellaData = {
+    drawdown: drawdownDuration(rows),
     score: Math.round(axes.reduce((a, x) => a + x.score, 0) / axes.length),
     axes,
   }

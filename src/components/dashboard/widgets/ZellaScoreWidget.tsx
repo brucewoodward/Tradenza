@@ -3,6 +3,7 @@
 import { memo } from 'react'
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts'
 import { Gauge } from 'lucide-react'
+import { durationLabel } from '@/lib/dashboard/drawdown-duration'
 import { t } from '@/i18n'
 import { useDashboardData } from '../DashboardDataContext'
 import { WidgetShell, WidgetEmpty, useCountUp, useChartColors, useMounted, ChartSkeleton } from './shared'
@@ -32,7 +33,7 @@ function ZellaScoreWidget() {
         <WidgetEmpty label={t('dashboard.noData')} />
       ) : (
         <>
-          <div className="flex-1 min-h-[180px] [pointer-events:none] select-none">
+          <div className="flex-1 min-h-[130px] [pointer-events:none] select-none">
             {!mounted ? (
               <ChartSkeleton />
             ) : (
@@ -107,6 +108,24 @@ function ZellaScoreWidget() {
                 ))}
               </div>
             </div>
+          </div>
+          <div
+            className="mx-1 mt-2 flex items-center justify-between gap-2 border-t border-border/60 px-1 pt-2 text-[11px] leading-tight text-muted-foreground"
+            title={t('dashboard.zella.durationHelp')}
+          >
+            <span className="font-medium">{t('dashboard.zella.duration')}</span>
+            <dl className="flex shrink-0 gap-4 text-right">
+              <div>
+                <dt>{t('dashboard.zella.longest')}</dt>
+                <dd className="text-xs font-semibold tabular text-foreground">{durationLabel(z.drawdown.longestMs)}</dd>
+              </div>
+              <div>
+                <dt>{t('dashboard.zella.ongoing')}</dt>
+                <dd className={z.drawdown.ongoingMs === null ? 'text-xs' : 'text-xs font-semibold tabular text-loss'}>
+                  {z.drawdown.ongoingMs === null ? '—' : durationLabel(z.drawdown.ongoingMs)}
+                </dd>
+              </div>
+            </dl>
           </div>
         </>
       )}

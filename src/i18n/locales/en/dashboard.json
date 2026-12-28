@@ -50,6 +50,10 @@
     "createDescription": "You can switch between templates to have a dashboard that suits your needs at the moment."
   },
   "zella": {
+    "duration": "Drawdown duration",
+    "longest": "Longest",
+    "ongoing": "Ongoing",
+    "durationHelp": "Elapsed time from a net P&L peak until recovery. Longest includes any drawdown still open at the last selected close.",
     "axes": {
       "winRate": "Win %",
       "profitFactor": "Profit factor",

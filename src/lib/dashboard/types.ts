@@ -116,6 +116,7 @@ export interface ZellaAxis {
 }
 
 export interface ZellaData {
+  drawdown: { longestMs: number; ongoingMs: number | null }
   score: number
   axes: ZellaAxis[]
 }
