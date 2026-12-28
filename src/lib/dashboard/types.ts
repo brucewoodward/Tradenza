@@ -186,6 +186,8 @@ export interface CalendarData {
   days: CalendarDay[] // only days with trades
   noteDays: string[]
   weeks: CalendarWeek[]
+  monthProfitFactor: number | null
+  monthWinRate: number | null
   monthNetPnl: number
   monthTrades: number
   monthTradingDays: number

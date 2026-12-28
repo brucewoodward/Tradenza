@@ -1,5 +1,7 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
+import { calendarDate, rememberDay } from '@/lib/dashboard/calendar-return'
 import { memo, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { ChevronLeft, ChevronRight, Settings2, Check, Loader2, MessageSquareText } from 'lucide-react'
 import * as Popover from '@radix-ui/react-popover'
@@ -64,7 +66,12 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
   const [cal, setCal] = useState<CalendarData>(calendarInitial)
   const [pending, startTransition] = useTransition()
   const [, startSave] = useTransition()
-  const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const params = useSearchParams()
+  const selectedDate = editing ? null : calendarDate(params.get('calendarDay'))
+  const focusTrade = params.get('focusTrade')
+  const calendarRef = useRef<HTMLDivElement>(null)
+  const selectedMonth = selectedDate?.slice(0, 7)
+  const monthMatches = selectedMonth === cal.year + '-' + String(cal.month).padStart(2, '0')
 
   const initialStats = (instance.settings?.stats as CalendarDayStat[] | undefined) ?? DEFAULT_CALENDAR_SETTINGS.stats
   const [stats, setStats] = useState<CalendarDayStat[]>(initialStats)
@@ -77,10 +84,34 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(initialStats)])
 
+  // On a fresh dashboard mount the server supplies this month, even for a past trade.
+  useEffect(() => {
+    if (!selectedMonth || monthMatches) return
+    const [year, month] = selectedMonth.split('-').map(Number)
+    let cancelled = false
+    startTransition(async () => {
+      const restored = await getCalendarData(year, month)
+      if (!cancelled) setCal(restored)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedMonth, monthMatches])
+
+  useEffect(() => {
+    if (!monthMatches || !focusTrade) return
+    const frame = requestAnimationFrame(() => {
+      calendarRef.current?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [monthMatches, focusTrade])
+
   const dayMap = useMemo(() => new Map(cal.days.map((d) => [d.date, d])), [cal.days])
   const noteDays = useMemo(() => new Set(cal.noteDays ?? []), [cal.noteDays])
   const rows = useMemo(() => buildRows(cal.year, cal.month), [cal.year, cal.month])
-  const { annual } = cal
+  const { annual, monthProfitFactor, monthWinRate } = cal
+  const factor =
+    monthProfitFactor === null ? '—' : Number.isFinite(monthProfitFactor) ? monthProfitFactor.toFixed(2) : '∞'
   const todayKey = annual.today
   const rowsTemplate = { gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))` }
 
@@ -101,7 +132,7 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
   }, [narrow])
 
   function handleDayClick(dateKey: string, day?: CalendarDay) {
-    if (day && day.trades > 0) setSelectedDate(dateKey)
+    if (day && day.trades > 0) rememberDay(dateKey)
   }
   function load(y: number, m: number) {
     startTransition(async () => setCal(await getCalendarData(y, m)))
@@ -156,7 +187,10 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
   }
 
   return (
-    <div className="flex flex-col h-full min-h-[420px] bg-card border border-border rounded-xl p-3 py-4">
+    <div
+      ref={calendarRef}
+      className="scroll-mt-20 flex flex-col h-full min-h-[420px] bg-card border border-border rounded-xl p-3 py-4"
+    >
       {/* Header */}
       <div className="flex items-center justify-between mb-3 px-1 pb-2.5 flex-wrap gap-2 border-b border-border/60">
         <div className="flex items-center gap-1">
@@ -182,6 +216,37 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
             {t('dashboard.calendar.thisMonth')}
           </button>
         </div>
+
+        <dl className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs">
+          <div className="flex items-center gap-2">
+            <dt className="text-muted-foreground">{t('dashboard.dayDetail.profitFactor')}</dt>
+            <dd
+              className={cn(
+                'tabular font-semibold',
+                monthProfitFactor === null
+                  ? 'text-muted-foreground'
+                  : factor === '1.00'
+                    ? 'text-foreground'
+                    : monthProfitFactor > 1
+                      ? 'text-profit'
+                      : 'text-loss',
+              )}
+            >
+              {factor}
+            </dd>
+          </div>
+          <div className="flex items-center gap-2">
+            <dt className="text-muted-foreground">{t('dashboard.dayDetail.winRate')}</dt>
+            <dd
+              className={cn(
+                'tabular font-semibold',
+                monthWinRate === null ? 'text-muted-foreground' : 'text-foreground',
+              )}
+            >
+              {monthWinRate === null ? '—' : monthWinRate.toFixed(1) + '%'}
+            </dd>
+          </div>
+        </dl>
 
         <div className="flex items-center gap-3">
           {pending && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
@@ -352,8 +417,14 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
 
       <WeekdayReport annual={annual} year={cal.year} currency={currency} unit={unit} />
 
-      {selectedDate && (
-        <DayDetailDialog date={selectedDate} currency={currency} onClose={() => setSelectedDate(null)} />
+      {selectedDate && monthMatches && (
+        <DayDetailDialog
+          key={selectedDate}
+          date={selectedDate}
+          currency={currency}
+          focusTrade={focusTrade}
+          onClose={() => rememberDay(null)}
+        />
       )}
     </div>
   )

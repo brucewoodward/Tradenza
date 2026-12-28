@@ -69,6 +69,7 @@
   "openNewTab": "Open in new tab",
   "detail": {
     "breadcrumb": "Trades",
+    "backToCalendar": "Back to calendar",
     "netPnl": "Net P&L",
     "grossPnl": "Gross P&L",
     "stopLoss": "Stop loss",

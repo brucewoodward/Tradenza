@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { rememberDay } from '@/lib/dashboard/calendar-return'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Area, AreaChart, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 import { X, ChevronRight, Loader2 } from 'lucide-react'
@@ -35,13 +36,16 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: num
 export default function DayDetailDialog({
   date,
   currency,
+  focusTrade,
   onClose,
 }: {
   date: string
   currency: string
+  focusTrade: string | null
   onClose: () => void
 }) {
   const router = useRouter()
+  const lastTrade = useRef<HTMLButtonElement>(null)
   const c = useChartColors()
   const [detail, setDetail] = useState<DayDetail | null>(null)
   const [, start] = useTransition()
@@ -50,9 +54,15 @@ export default function DayDetailDialog({
     start(async () => setDetail(await getDayDetail(date)))
   }, [date])
 
+  useEffect(() => {
+    if (!detail || !lastTrade.current) return
+    lastTrade.current.focus({ preventScroll: true })
+    lastTrade.current.scrollIntoView({ block: 'nearest' })
+  }, [detail])
+
   function goTrade(id: string) {
-    onClose()
-    router.push(`/trades/${id}`)
+    rememberDay(date, id)
+    router.push(`/trades/${encodeURIComponent(id)}?calendarDay=${date}`)
   }
 
   const s = detail?.stats
@@ -179,8 +189,10 @@ export default function DayDetailDialog({
                 {detail.trades.map((tr) => (
                   <button
                     key={tr.id}
+                    ref={tr.id === focusTrade ? lastTrade : undefined}
+                    aria-current={tr.id === focusTrade ? 'true' : undefined}
                     onClick={() => goTrade(tr.id)}
-                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-accent transition-colors"
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left aria-[current=true]:bg-muted hover:bg-accent transition-colors"
                   >
                     <span
                       className={cn(

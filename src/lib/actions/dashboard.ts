@@ -19,6 +19,7 @@ import type {
   IntradayPoint,
 } from '@/lib/dashboard/types'
 import { DEFAULT_LAYOUT, PRESET_TEMPLATES } from '@/lib/dashboard/default-template'
+import { monthStats } from '@/lib/dashboard/month-stats'
 import { calendarYear, type CalendarTotals } from '@/lib/dashboard/calendar-year'
 import { buildWidgetData } from '@/lib/dashboard/compute'
 import { getDemoTrades } from '@/lib/demo/trades'
@@ -117,6 +118,7 @@ export const getCalendarData = authedAction(
       : [getDemoTrades().map((t) => ({ ...t, hasNote: false })), []]
 
     const noteDays = new Set<string>(noteCheckins.map((c) => c.date))
+    const monthly = monthStats()
     const byDay = new Map<string, CalendarTotals>()
     const today = dayKeyInTz(new Date(), timezone)
     for (const r of rows) {
@@ -133,6 +135,7 @@ export const getCalendarData = authedAction(
         multiplierFor(r.extra, r.symbol),
       )
       const oc = classifyOutcome(pnl, breakeven, notional)
+      if (key.startsWith(prefix)) monthly.add(pnl, oc)
       const e = byDay.get(key) ?? { pnl: 0, measure: 0, trades: 0, wins: 0, losses: 0, rMultiple: 0 }
       e.pnl += pnl
       e.measure += outcomeMeasure(pnl, breakeven, notional)
@@ -191,6 +194,7 @@ export const getCalendarData = authedAction(
       days,
       weeks,
       noteDays: [...noteDays].sort(),
+      ...monthly.result(),
       monthNetPnl: days.reduce((a, d) => a + d.netPnl, 0),
       monthTrades: days.reduce((a, d) => a + d.trades, 0),
       monthTradingDays: days.length,

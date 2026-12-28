@@ -1,16 +1,23 @@
+'use client'
+
+import { useSearchParams, useParams } from 'next/navigation'
+import { calendarReturn } from '@/lib/dashboard/calendar-return'
 import Link from 'next/link'
 import { Sparkles, Plus, ArrowLeft } from 'lucide-react'
 import { t } from '@/i18n'
 
 export default function DemoTradeDetail() {
+  const { id } = useParams<{ id: string }>()
+  const href = calendarReturn(useSearchParams().get('calendarDay'), id)
   return (
     <div className="p-4 sm:p-6 animate-in">
       <Link
-        href="/trades"
+        href={href}
+        replace={href !== '/trades'}
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        {t('onboarding.demo.tradeDetail.back')}
+        {t(href === '/trades' ? 'onboarding.demo.tradeDetail.back' : 'trades.detail.backToCalendar')}
       </Link>
 
       <div className="mx-auto flex max-w-md flex-col items-center rounded-xl border border-dashed border-border bg-card/40 px-6 py-16 text-center">
