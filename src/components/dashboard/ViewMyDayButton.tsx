@@ -44,7 +44,7 @@ export default function ViewMyDayButton() {
   function pick(day: number) {
     const key = `${year}-${pad(month)}-${pad(day)}`
     setOpen(false)
-    router.push(`/progress/${key}`)
+    router.push(`/progress/${key}?from=dashboard`)
   }
 
   return (

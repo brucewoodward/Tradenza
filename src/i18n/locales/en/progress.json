@@ -217,6 +217,7 @@
   },
   "dayReview": {
     "back": "Back to Discipline",
+    "backToDashboard": "Back to dashboard",
     "discipline": "Discipline",
     "netPnl": "Net P&L",
     "grossPnl": "Gross P&L",

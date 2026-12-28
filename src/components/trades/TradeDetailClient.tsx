@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { calendarReturn } from '@/lib/dashboard/calendar-return'
+import { tradeReturn } from '@/lib/dashboard/calendar-return'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Trash2 } from 'lucide-react'
@@ -64,9 +64,8 @@ export default function TradeDetailClient({
   const router = useRouter()
   const confirm = useConfirm()
   const searchParams = useSearchParams()
-  const backHref = calendarReturn(searchParams.get('calendarDay'), trade.id)
-  const fromCalendar = backHref !== '/trades'
-  const backLabel = t(fromCalendar ? 'trades.detail.backToCalendar' : 'trades.detail.breadcrumb')
+  const { href: backHref, label } = tradeReturn(searchParams, trade.id)
+  const backLabel = t(label ?? 'trades.detail.breadcrumb')
   // `?tab=playbook` opens the sidebar on the review panel — where the review queue and the
   // G/S/E chips link to, so neither lands a click away from what was clicked.
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>(
@@ -104,7 +103,7 @@ export default function TradeDetailClient({
     try {
       if (handleRateLimit(await deleteTrade(trade.id))) return
       toast.success(t('trades.detail.deleted'))
-      if (fromCalendar) router.replace(backHref)
+      if (backHref !== '/trades') router.replace(backHref)
       else router.push('/trades')
     } catch (err) {
       toast.error(getActionErrorMessage(err, 'trades.detail.deleteFailed'))
@@ -118,7 +117,7 @@ export default function TradeDetailClient({
         <div className="flex items-center gap-3">
           <Link
             href={backHref}
-            replace={fromCalendar}
+            replace={backHref !== '/trades'}
             title={backLabel}
             aria-label={backLabel}
             className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

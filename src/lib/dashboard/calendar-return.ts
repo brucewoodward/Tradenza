@@ -19,3 +19,20 @@ export function rememberDay(day: string | null, tradeId?: string) {
   // Update this history entry in place. Next's App Router syncs useSearchParams.
   window.history.replaceState(null, '', url)
 }
+
+// Keep the day as selected in the review, even for trades spanning midnight.
+export function reviewTradeHref(id: string, date: string, fromDashboard: boolean) {
+  const params = new URLSearchParams({ reviewDay: date })
+  if (fromDashboard) params.set('from', 'dashboard')
+  return '/trades/' + encodeURIComponent(id) + '?' + params
+}
+
+export function tradeReturn(params: Pick<URLSearchParams, 'get'>, id: string) {
+  const day = calendarDate(params.get('reviewDay'))
+  if (day) {
+    const origin = params.get('from') === 'dashboard' ? '?from=dashboard' : ''
+    return { href: '/progress/' + day + origin, label: 'trades.detail.backToReview' }
+  }
+  const href = calendarReturn(params.get('calendarDay'), id)
+  return { href, label: href === '/trades' ? null : 'trades.detail.backToCalendar' }
+}

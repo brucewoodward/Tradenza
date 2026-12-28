@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { reviewTradeHref } from '@/lib/dashboard/calendar-return'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Area, AreaChart, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 import { ArrowLeft, CalendarRange, ChevronRight, ListChecks, Lock, CheckCircle2, Circle, Plane } from 'lucide-react'
 import { toast } from 'sonner'
@@ -90,6 +91,8 @@ export default function DayReviewClient({
   currency: string
 }) {
   const router = useRouter()
+  const fromDashboard = useSearchParams().get('from') === 'dashboard'
+  const backLabel = t(fromDashboard ? 'progress.dayReview.backToDashboard' : 'progress.dayReview.back')
   const c = useChartColors()
   const [rules, setRules] = useState(initialRules)
   const [checkedIn, setCheckedIn] = useState(initialCheckedIn)
@@ -195,8 +198,10 @@ export default function DayReviewClient({
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
-            href="/progress"
-            aria-label={t('progress.dayReview.back')}
+            href={fromDashboard ? '/dashboard' : '/progress'}
+            replace={fromDashboard}
+            aria-label={backLabel}
+            title={backLabel}
             className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -282,7 +287,7 @@ export default function DayReviewClient({
             {detail.trades.map((tr) => (
               <Link
                 key={tr.id}
-                href={`/trades/${tr.id}`}
+                href={reviewTradeHref(tr.id, date, fromDashboard)}
                 className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-accent"
               >
                 <span
