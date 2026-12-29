@@ -155,6 +155,7 @@ export interface DashboardWidgetData {
 }
 
 export interface CalendarDay {
+  profitFactor: number | null
   date: string // yyyy-MM-dd
   netPnl: number
   trades: number
@@ -192,14 +193,17 @@ export interface CalendarData {
   monthNetPnl: number
   monthTrades: number
   monthTradingDays: number
-  annual: {
-    weekdays: WeekdayResult[]
-    overall: WeekdayResult
-    today: string
-    months: (CalendarDay | null)[]
-    tradingDays: number
-    netPnl: number
-  }
+  annualByYear: Record<number, CalendarYear>
+}
+
+export interface CalendarYear {
+  profitFactor: number | null
+  weekdays: WeekdayResult[]
+  overall: WeekdayResult
+  today: string
+  months: (CalendarDay | null)[]
+  tradingDays: number
+  netPnl: number
 }
 
 export interface DayTrade {

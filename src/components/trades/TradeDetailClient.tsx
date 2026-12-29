@@ -159,6 +159,7 @@ export default function TradeDetailClient({
       <div className="flex flex-col items-start gap-4 xl:flex-row">
         <aside className="w-full shrink-0 space-y-4 xl:w-[340px]">
           <TradeStatsPanel
+            key={trade.id + ":" + trade.entryQuantity}
             trade={trade}
             executions={executions}
             currency={trade.account?.currency}

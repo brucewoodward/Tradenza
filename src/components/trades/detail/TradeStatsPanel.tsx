@@ -22,12 +22,8 @@ import type { Trade } from '@/lib/db'
 import { storedMultiplier, storedRiskPlan, type NormalizedExecution, type RiskPlanLeg } from './executions'
 import { dividendAmount } from '@/lib/trade-pnl'
 
-function initLegs(stored: RiskPlanLeg[] | undefined, totalQty: number): RiskPlanLeg[] {
-  const base = stored?.length ? stored : [{ ticks: 0, qty: totalQty }]
-  const partials = base.slice(1).reduce((s, l) => s + (l.qty || 0), 0)
-  const first = Math.max(1, totalQty - partials)
-  return base.map((l, i) => (i === 0 ? { ...l, qty: first } : l))
-}
+import { allocateLegs, exceedsPosition, positionQty } from './risk-legs'
+import { realizedR as calculateR } from '@/lib/r-multiple'
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -255,12 +251,14 @@ export default function TradeStatsPanel({
   const symbolTickValue = instrumentTickValue(trade.assetClass, trade.symbol, mult)
   const ts = instrumentTickSize(trade.assetClass, trade.symbol)
   const stored = useMemo(() => storedRiskPlan(trade), [trade])
-  const defaultQty = Math.max(1, Math.round(contractsTraded || entryQty || 1))
+  const defaultQty = positionQty(contractsTraded, entryQty)
 
   const tickValue = stored?.tickValue || symbolTickValue || 0
 
-  const [profitTargets, setProfitTargets] = useState<RiskPlanLeg[]>(() => initLegs(stored?.profitTargets, defaultQty))
-  const [stopLosses, setStopLosses] = useState<RiskPlanLeg[]>(() => initLegs(stored?.stopLosses, defaultQty))
+  const [profitTargets, setProfitTargets] = useState<RiskPlanLeg[]>(() =>
+    allocateLegs(stored?.profitTargets, defaultQty),
+  )
+  const [stopLosses, setStopLosses] = useState<RiskPlanLeg[]>(() => allocateLegs(stored?.stopLosses, defaultQty))
   const defaultLegMode: LegMode = trade.assetClass === 'futures' ? 'ticks' : 'price'
   const [targetMode, setTargetMode] = useState<LegMode>(defaultLegMode)
   const [stopMode, setStopMode] = useState<LegMode>(defaultLegMode)
@@ -269,7 +267,7 @@ export default function TradeStatsPanel({
   const targetUsd = profitTargets.reduce((s, l) => s + l.ticks * l.qty * tickValue, 0)
   const riskUsd = stopLosses.reduce((s, l) => s + l.ticks * l.qty * tickValue, 0)
   const plannedR = riskUsd > 0 ? targetUsd / riskUsd : null
-  const realizedR = riskUsd > 0 && netPnl !== null ? netPnl / riskUsd : null
+  const realizedR = calculateR(netPnl, riskUsd)
 
   // Maximum Adverse / Favourable Excursion from the price extremes reached while
   // the position was open. Direction-aware: the adverse side is the low for a
@@ -293,25 +291,44 @@ export default function TradeStatsPanel({
       )}`
     : undefined
 
-  const firstRun = useRef(true)
+  const [revision, requestSave] = useState(0)
+  const [needsCorrection, setNeedsCorrection] = useState(() =>
+    Boolean(
+      stored &&
+      ((stored.profitTargets.length && stored.profitTargets[0].qty !== profitTargets[0].qty) ||
+        (stored.stopLosses.length && stored.stopLosses[0].qty !== stopLosses[0].qty)),
+    ),
+  )
+  const overAllocated = exceedsPosition(profitTargets, defaultQty) || exceedsPosition(stopLosses, defaultQty)
   useEffect(() => {
-    if (firstRun.current) {
-      firstRun.current = false
+    // Viewing a legacy plan alone must never write to the journal.
+    if (!revision || overAllocated) {
+      setSaveState('idle')
       return
     }
+    let cancelled = false
     setSaveState('saving')
     const id = setTimeout(async () => {
       try {
-        if (handleRateLimit(await updateTradeRiskPlan(trade.id, { tickValue, profitTargets, stopLosses }))) return
+        const result = await updateTradeRiskPlan(trade.id, { tickValue, profitTargets, stopLosses })
+        if (cancelled) return
+        if (handleRateLimit(result)) {
+          setSaveState('idle')
+          return
+        }
+        setNeedsCorrection(false)
         setSaveState('saved')
-        setTimeout(() => setSaveState('idle'), 1500)
       } catch (err) {
+        if (cancelled) return
         setSaveState('idle')
         toast.error(getActionErrorMessage(err, 'trades.detail.saveFailed'))
       }
     }, 700)
-    return () => clearTimeout(id)
-  }, [tickValue, profitTargets, stopLosses, trade.id])
+    return () => {
+      cancelled = true
+      clearTimeout(id)
+    }
+  }, [revision, overAllocated, tickValue, profitTargets, stopLosses, trade.id])
 
   const saveRating = async (value: number) => {
     const next = value === rating ? 0 : value
@@ -470,7 +487,10 @@ export default function TradeStatsPanel({
           priceSign={dirSign}
           totalQty={defaultQty}
           kind="tp"
-          onChange={setProfitTargets}
+          onChange={(legs) => {
+            setProfitTargets(legs)
+            requestSave((v) => v + 1)
+          }}
         />
 
         <div className="flex items-center justify-between border-t border-border pt-4">
@@ -487,10 +507,18 @@ export default function TradeStatsPanel({
           priceSign={-dirSign}
           totalQty={defaultQty}
           kind="sl"
-          onChange={setStopLosses}
+          onChange={(legs) => {
+            setStopLosses(legs)
+            requestSave((v) => v + 1)
+          }}
         />
 
         <div className="h-3 text-right text-[11px] text-muted-foreground">
+          {needsCorrection && !overAllocated && saveState === 'idle' && (
+            <button type="button" className="text-primary underline" onClick={() => requestSave((v) => v + 1)}>
+              {t('common.save')} · {t('trades.detail.risk.tradeRisk')}
+            </button>
+          )}
           {saveState === 'saving' && t('trades.detail.savingNote')}
           {saveState === 'saved' && t('trades.detail.savedNote')}
         </div>

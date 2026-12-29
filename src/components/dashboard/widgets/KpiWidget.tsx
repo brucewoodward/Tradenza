@@ -1,7 +1,7 @@
 'use client'
 
 import { memo } from 'react'
-import { formatUnit, formatUnitWhole, formatPctSmart, cn } from '@/lib/utils'
+import { formatUnit, formatPctSmart, cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import type { TopWidgetType, WidgetInstance } from '@/lib/dashboard/types'
 import { useDashboardData } from '../DashboardDataContext'
@@ -75,8 +75,8 @@ function KpiWidget({ instance }: { instance: WidgetInstance }) {
             </span>
           }
         >
-          <Value target={k.netPnl} fmt={(v, c) => formatUnitWhole(v, unit, c)} tone={k.netPnl} currency={currency} />
-          <div className={cn('flex items-center flex-1 max-w-[140px] ml-3', VISUAL_H)}>
+          <Value target={k.netPnl} fmt={(v, c) => formatUnit(v, unit, c)} tone={k.netPnl} currency={currency} />
+          <div className={cn('flex items-center flex-1 min-w-0 max-w-[140px] ml-3', VISUAL_H)}>
             <AreaSparkline points={data.daily.map((d) => d.cumulative)} className="h-12 w-full" />
           </div>
         </Card>

@@ -1,7 +1,17 @@
 'use client'
 
-import { memo } from 'react'
-import { Area, AreaChart, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
+import { memo, useMemo, useState } from 'react'
+import {
+  Area,
+  AreaChart,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  ReferenceDot,
+  ReferenceLine,
+} from 'recharts'
 import { TrendingUp } from 'lucide-react'
 import { formatUnit, axisUnit, formatDate } from '@/lib/utils'
 import { t } from '@/i18n'
@@ -19,19 +29,39 @@ function CumulativePnlWidget() {
   const CHART = useChartColors()
   const mounted = useMounted()
   const series = data.daily
-  const last = series.length ? series[series.length - 1].cumulative : 0
+  const latest = series[series.length - 1]
+  const last = latest?.cumulative ?? 0
   const color = last >= 0 ? CHART.profit : CHART.loss
-  const chartData = series.length
-    ? [
-        { date: priorDay(series[0].date), cumulative: 0 },
-        ...series.map((d) => ({ date: d.date, cumulative: d.cumulative })),
-      ]
-    : []
+  // Several trading days can fit in a single pixel. Give the visible marker
+  // priority over the nearest tick when rounding would pick an earlier day.
+  const [onLatest, setOnLatest] = useState(false)
+  const chartData = useMemo(
+    () =>
+      series.length
+        ? [
+            { date: priorDay(series[0].date), cumulative: 0 },
+            ...series.map((d) => ({ date: d.date, cumulative: d.cumulative })),
+          ]
+        : [],
+    [series],
+  )
 
   return (
     <WidgetShell
       title={t('dashboard.widgets.cumulative-pnl.label')}
       icon={<TrendingUp className="w-3.5 h-3.5 text-muted-foreground" />}
+      action={
+        latest && (
+          <div className="shrink-0 text-right tabular">
+            <time dateTime={latest.date} className="block text-[11px] text-muted-foreground">
+              {formatDate(latest.date, 'd MMM yyyy')}
+            </time>
+            <span className="block text-sm font-semibold" style={{ color }}>
+              {formatUnit(last, unit, currency)}
+            </span>
+          </div>
+        )
+      }
       className="h-full min-h-[20rem]"
       bodyClassName="flex flex-col px-2 pb-2"
     >
@@ -51,7 +81,9 @@ function CumulativePnlWidget() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} vertical={false} />
+                {/* Axis padding keeps the space after the last point inside the tooltip hit area. */}
                 <XAxis
+                  padding={{ right: 26 }}
                   dataKey="date"
                   tick={{ fontSize: 10, fill: CHART.axis }}
                   tickFormatter={(v) => v.slice(5)}
@@ -71,8 +103,11 @@ function CumulativePnlWidget() {
                   contentStyle={makeTooltipStyle(CHART)}
                   itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
                   labelStyle={{ color: 'hsl(var(--popover-foreground))' }}
-                  formatter={(v: number) => [formatUnit(v, unit, currency), t('dashboard.seriesCumulative')]}
-                  labelFormatter={(l) => formatDate(l)}
+                  formatter={(v: number) => [
+                    formatUnit(onLatest ? last : v, unit, currency),
+                    t('dashboard.seriesCumulative'),
+                  ]}
+                  labelFormatter={(l) => formatDate(onLatest ? latest.date : l)}
                 />
                 <Area
                   type="monotone"
@@ -81,8 +116,20 @@ function CumulativePnlWidget() {
                   strokeWidth={1.75}
                   fill="url(#cumGrad)"
                   dot={false}
+                  activeDot={{ pointerEvents: 'none' }}
                   isAnimationActive={!editing}
                   animationDuration={700}
+                />
+                <ReferenceDot
+                  x={latest.date}
+                  y={last}
+                  r={5}
+                  fill={color}
+                  stroke={CHART.card}
+                  strokeWidth={2}
+                  isFront
+                  onMouseEnter={() => setOnLatest(true)}
+                  onMouseLeave={() => setOnLatest(false)}
                 />
               </AreaChart>
             </ResponsiveContainer>

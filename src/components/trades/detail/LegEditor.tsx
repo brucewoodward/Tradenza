@@ -7,6 +7,8 @@ import { t } from '@/i18n'
 import Select from '@/components/ui/Select'
 import type { RiskPlanLeg } from './executions'
 
+import { allocateLegs, exceedsPosition } from './risk-legs'
+
 export type LegMode = 'ticks' | 'price' | 'money'
 
 function decimalsOf(n: number): number {
@@ -60,15 +62,9 @@ export default function LegEditor({
     return tk > 0 ? tk : 0
   }
 
-  const recalc = (next: RiskPlanLeg[]): RiskPlanLeg[] => {
-    if (next.length === 0) return next
-    const partials = next.slice(1).reduce((s, l) => s + (l.qty || 0), 0)
-    const first = Math.max(1, totalQty - partials)
-    return next.map((l, idx) => (idx === 0 ? { ...l, qty: first } : l))
-  }
-
+  const recalc = (next: RiskPlanLeg[]) => allocateLegs(next, totalQty)
   const usedQty = legs.reduce((s, l) => s + (l.qty || 0), 0)
-  const exceeds = usedQty > totalQty
+  const exceeds = exceedsPosition(legs, totalQty)
 
   const converted = effectiveMode !== 'ticks'
   const qtyKey = legs.map((l) => l.qty).join(',')
@@ -80,7 +76,7 @@ export default function LegEditor({
         if (l.ticks <= 0) return ''
         return effectiveMode === 'price'
           ? ticksToPrice(l.ticks).toFixed(decimals)
-          : String(Math.round(ticksToMoney(l.ticks, l.qty)))
+          : ticksToMoney(l.ticks, l.qty).toFixed(2)
       }),
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -189,7 +185,8 @@ export default function LegEditor({
               <input
                 type="number"
                 min={0}
-                inputMode="numeric"
+                step="any"
+                inputMode="decimal"
                 value={leg.qty || ''}
                 onChange={(e) => updateQty(i, e.target.value)}
                 placeholder="0"

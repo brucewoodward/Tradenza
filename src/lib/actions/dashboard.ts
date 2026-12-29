@@ -20,7 +20,7 @@ import type {
 } from '@/lib/dashboard/types'
 import { DEFAULT_LAYOUT, PRESET_TEMPLATES } from '@/lib/dashboard/default-template'
 import { monthStats } from '@/lib/dashboard/month-stats'
-import { calendarYear, type CalendarTotals } from '@/lib/dashboard/calendar-year'
+import { calendarYear, calendarFactor, emptyTotals, type CalendarTotals } from '@/lib/dashboard/calendar-year'
 import { buildWidgetData } from '@/lib/dashboard/compute'
 import { getDemoTrades } from '@/lib/demo/trades'
 import { userHasTrades } from '@/lib/demo/detect'
@@ -119,11 +119,16 @@ export const getCalendarData = authedAction(
 
     const noteDays = new Set<string>(noteCheckins.map((c) => c.date))
     const monthly = monthStats()
+    const byYear = new Map<number, Map<string, CalendarTotals>>()
     const byDay = new Map<string, CalendarTotals>()
+    byYear.set(year, byDay)
     const today = dayKeyInTz(new Date(), timezone)
+    const currentYear = Number(today.slice(0, 4))
+    if (year !== currentYear) byYear.set(currentYear, new Map())
     for (const r of rows) {
       const key = dayKeyInTz(r.entryDatetime, timezone)
-      if (!key.startsWith(year + '-')) continue
+      const entryYear = Number(key.slice(0, 4))
+      if (entryYear !== year && key > today) continue
       if (key.startsWith(prefix) && r.hasNote) noteDays.add(key)
       const pnl = Number(r.netPnl ?? 0)
       const risk = Number(r.riskAmount ?? 0)
@@ -136,14 +141,21 @@ export const getCalendarData = authedAction(
       )
       const oc = classifyOutcome(pnl, breakeven, notional)
       if (key.startsWith(prefix)) monthly.add(pnl, oc)
-      const e = byDay.get(key) ?? { pnl: 0, measure: 0, trades: 0, wins: 0, losses: 0, rMultiple: 0 }
+      const daysForYear = byYear.get(entryYear) ?? new Map<string, CalendarTotals>()
+      byYear.set(entryYear, daysForYear)
+      const e = daysForYear.get(key) ?? emptyTotals()
       e.pnl += pnl
       e.measure += outcomeMeasure(pnl, breakeven, notional)
       e.trades += 1
-      if (oc === 'win') e.wins += 1
-      else if (oc === 'loss') e.losses += 1
+      if (oc === 'win') {
+        e.wins++
+        e.profit += pnl
+      } else if (oc === 'loss') {
+        e.losses++
+        e.loss += Math.abs(pnl)
+      }
       if (risk > 0) e.rMultiple += pnl / risk
-      byDay.set(key, e)
+      daysForYear.set(key, e)
     }
 
     const days: CalendarDay[] = [...byDay.entries()]
@@ -152,6 +164,7 @@ export const getCalendarData = authedAction(
         date,
         netPnl: unit === 'r' ? e.rMultiple : e.pnl,
         trades: e.trades,
+        profitFactor: calendarFactor(e),
         wins: e.wins,
         losses: e.losses,
         winRate: calcWinRate(e.wins, e.wins + e.losses),
@@ -198,7 +211,9 @@ export const getCalendarData = authedAction(
       monthNetPnl: days.reduce((a, d) => a + d.netPnl, 0),
       monthTrades: days.reduce((a, d) => a + d.trades, 0),
       monthTradingDays: days.length,
-      annual: calendarYear(byDay, year, today, unit, breakeven),
+      annualByYear: Object.fromEntries(
+        [...byYear].map(([y, days]) => [y, calendarYear(days, y, today, unit, breakeven)]),
+      ),
     }
   },
 )

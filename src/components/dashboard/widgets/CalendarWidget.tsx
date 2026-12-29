@@ -11,6 +11,7 @@ import {
   CALENDAR_DAY_STATS,
   DEFAULT_CALENDAR_SETTINGS,
   type CalendarData,
+  type CalendarYear,
   type CalendarDay,
   type CalendarDayStat,
   type WidgetInstance,
@@ -26,8 +27,8 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 const WEEKDAYS = tList('datepicker.weekdaysShort')
 
-const TXT_PNL = 'text-[clamp(0.72rem,2.3vw,0.9rem)]'
-const TXT_SUB = 'text-[clamp(0.4rem,1.9vw,0.6rem)] 2xl:text-[clamp(0.55rem,1.9vw,0.8rem)]'
+const TXT_PNL = 'text-[0.625rem] sm:text-[clamp(0.72rem,2.3vw,0.9rem)]'
+const TXT_SUB = 'text-[0.54rem] sm:text-[0.625rem] 2xl:text-[clamp(0.55rem,1.9vw,0.8rem)]'
 const TXT_DAY = 'text-[clamp(0.62rem,1.9vw,0.78rem)]'
 
 type WeekSum = { netPnl: number; tradingDays: number; trades: number }
@@ -58,12 +59,51 @@ function buildRows(year: number, month: number): Cell[][] {
   return rows
 }
 
+const yearButton =
+  'p-1.5 rounded-md text-muted-foreground transition-colors enabled:hover:bg-accent enabled:hover:text-foreground disabled:opacity-30'
+
+function formatFactor(value: number | null) {
+  return value === null ? '—' : Number.isFinite(value) ? value.toFixed(2) : '∞'
+}
+
+function PeriodStats({ profitFactor, winRate }: { profitFactor: number | null; winRate: number | null }) {
+  const factor = formatFactor(profitFactor)
+  return (
+    <dl className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs">
+      <div className="flex items-center gap-2">
+        <dt className="text-muted-foreground">{t('dashboard.dayDetail.profitFactor')}</dt>
+        <dd
+          className={cn(
+            'tabular font-semibold',
+            profitFactor === null
+              ? 'text-muted-foreground'
+              : factor === '1.00'
+                ? 'text-foreground'
+                : profitFactor > 1
+                  ? 'text-profit'
+                  : 'text-loss',
+          )}
+        >
+          {factor}
+        </dd>
+      </div>
+      <div className="flex items-center gap-2">
+        <dt className="text-muted-foreground">{t('dashboard.dayDetail.winRate')}</dt>
+        <dd className={cn('tabular font-semibold', winRate === null ? 'text-muted-foreground' : 'text-foreground')}>
+          {winRate === null ? '—' : winRate.toFixed(1) + '%'}
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
 function CalendarWidget({ instance }: { instance: WidgetInstance }) {
   const { calendarInitial, currency, unit, editing } = useDashboardData()
   const { theme } = useTheme()
   const isLight = theme === 'light'
   const narrow = useMediaQuery('(max-width: 910px)')
   const [cal, setCal] = useState<CalendarData>(calendarInitial)
+  const [yearOverride, setYearOverride] = useState<number | null>(null)
   const [pending, startTransition] = useTransition()
   const [, startSave] = useTransition()
   const params = useSearchParams()
@@ -78,6 +118,7 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
 
   useEffect(() => {
     setCal(calendarInitial)
+    setYearOverride(null)
   }, [calendarInitial])
   useEffect(() => {
     setStats(initialStats)
@@ -91,7 +132,10 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
     let cancelled = false
     startTransition(async () => {
       const restored = await getCalendarData(year, month)
-      if (!cancelled) setCal(restored)
+      if (!cancelled) {
+        setCal(restored)
+        setYearOverride(null)
+      }
     })
     return () => {
       cancelled = true
@@ -109,11 +153,17 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
   const dayMap = useMemo(() => new Map(cal.days.map((d) => [d.date, d])), [cal.days])
   const noteDays = useMemo(() => new Set(cal.noteDays ?? []), [cal.noteDays])
   const rows = useMemo(() => buildRows(cal.year, cal.month), [cal.year, cal.month])
-  const { annual, monthProfitFactor, monthWinRate } = cal
-  const factor =
-    monthProfitFactor === null ? '—' : Number.isFinite(monthProfitFactor) ? monthProfitFactor.toFixed(2) : '∞'
+  const { annualByYear, monthProfitFactor, monthWinRate } = cal
+  const reportYear = yearOverride !== null && annualByYear[yearOverride] ? yearOverride : cal.year
+  const annual = annualByYear[reportYear]
   const todayKey = annual.today
-  const rowsTemplate = { gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))` }
+  const currentYear = Number(todayKey.slice(0, 4))
+  const years = Object.keys(annualByYear)
+    .map(Number)
+    .filter((y) => y === reportYear || y === currentYear || annualByYear[y].tradingDays > 0)
+    .sort((a, b) => a - b)
+  const yearIndex = years.indexOf(reportYear)
+  const rowsTemplate = { gridTemplateRows: `repeat(${rows.length}, minmax(min-content, 1fr))` }
 
   const [page, setPage] = useState(0)
   const scrollerRef = useRef<HTMLDivElement>(null)
@@ -135,7 +185,10 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
     if (day && day.trades > 0) rememberDay(dateKey)
   }
   function load(y: number, m: number) {
-    startTransition(async () => setCal(await getCalendarData(y, m)))
+    startTransition(async () => {
+      setCal(await getCalendarData(y, m))
+      setYearOverride(null)
+    })
   }
   function navigate(delta: number) {
     let y = cal.year,
@@ -189,7 +242,7 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
   return (
     <div
       ref={calendarRef}
-      className="scroll-mt-20 flex flex-col h-full min-h-[420px] bg-card border border-border rounded-xl p-3 py-4"
+      className="scroll-mt-20 flex flex-col bg-card border border-border rounded-xl p-3 py-4"
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-3 px-1 pb-2.5 flex-wrap gap-2 border-b border-border/60">
@@ -217,36 +270,7 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
           </button>
         </div>
 
-        <dl className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs">
-          <div className="flex items-center gap-2">
-            <dt className="text-muted-foreground">{t('dashboard.dayDetail.profitFactor')}</dt>
-            <dd
-              className={cn(
-                'tabular font-semibold',
-                monthProfitFactor === null
-                  ? 'text-muted-foreground'
-                  : factor === '1.00'
-                    ? 'text-foreground'
-                    : monthProfitFactor > 1
-                      ? 'text-profit'
-                      : 'text-loss',
-              )}
-            >
-              {factor}
-            </dd>
-          </div>
-          <div className="flex items-center gap-2">
-            <dt className="text-muted-foreground">{t('dashboard.dayDetail.winRate')}</dt>
-            <dd
-              className={cn(
-                'tabular font-semibold',
-                monthWinRate === null ? 'text-muted-foreground' : 'text-foreground',
-              )}
-            >
-              {monthWinRate === null ? '—' : monthWinRate.toFixed(1) + '%'}
-            </dd>
-          </div>
-        </dl>
+        <PeriodStats profitFactor={monthProfitFactor} winRate={monthWinRate} />
 
         <div className="flex items-center gap-3">
           {pending && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
@@ -303,17 +327,17 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
           <div
             ref={scrollerRef}
             onScroll={onScroll}
-            className="flex-1 flex overflow-x-auto snap-x snap-mandatory no-scrollbar"
+            className="flex-none flex overflow-x-auto snap-x snap-mandatory no-scrollbar"
           >
-            <section className="w-full shrink-0 snap-center flex flex-col pr-0.5">
-              <div className="grid grid-cols-7 gap-2 mb-3">
+            <section className="w-full shrink-0 snap-center flex flex-col pr-0.5 overflow-x-auto">
+              <div className="grid min-w-[19rem] grid-cols-7 gap-0.5 sm:gap-2 mb-3">
                 {WEEKDAYS.map((d) => (
                   <div key={d} className={headCell}>
                     {d}
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-2 flex-1" style={rowsTemplate}>
+              <div className="grid min-w-[19rem] grid-cols-7 gap-0.5 sm:gap-2 flex-1" style={rowsTemplate}>
                 {rows.flat().map((cell, i) => renderDay(cell, i))}
               </div>
             </section>
@@ -350,8 +374,8 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
           </div>
         </>
       ) : (
-        <div className="flex-1 flex flex-col overflow-x-auto">
-          <div className="grid grid-cols-[repeat(7,1fr)_148px] gap-2 mb-3 min-w-[34rem]">
+        <div className="flex-none flex flex-col overflow-x-auto">
+          <div className="grid grid-cols-[repeat(7,1fr)_148px] gap-2 mb-3 min-w-[40rem]">
             {WEEKDAYS.map((d) => (
               <div key={d} className={headCell}>
                 {d}
@@ -359,7 +383,7 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
             ))}
             <div className={headCell}>{t('dashboard.calendar.weekHeader')}</div>
           </div>
-          <div className="grid grid-cols-[repeat(7,1fr)_148px] gap-2 flex-1 min-w-[34rem]" style={rowsTemplate}>
+          <div className="grid grid-cols-[repeat(7,1fr)_148px] gap-2 flex-1 min-w-[40rem]" style={rowsTemplate}>
             {rows.map((week, wi) => (
               <FragmentRow key={wi}>
                 {week.map((cell, i) => renderDay(cell, wi * 7 + i))}
@@ -372,14 +396,38 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
 
       <section className="calendar-year mt-4 shrink-0 border-t border-border/60 pt-3">
         <div className="flex items-center justify-between flex-wrap gap-2 mb-3 px-1 pb-2.5 border-b border-border/60">
-          <h3 className="text-sm font-semibold">
-            {cal.year} ·{' '}
-            {t(
-              cal.year === Number(todayKey.slice(0, 4))
-                ? 'dashboard.calendar.yearToDate'
-                : 'dashboard.calendar.yearTotal',
-            )}
-          </h3>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={t('dashboard.calendar.previousYear')}
+              disabled={yearIndex === 0}
+              className={yearButton}
+              onClick={() => setYearOverride(years[yearIndex - 1])}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <h3 aria-live="polite" className="text-sm font-semibold min-w-[120px] text-center">
+              {reportYear} ·{' '}
+              {t(reportYear === currentYear ? 'dashboard.calendar.yearToDate' : 'dashboard.calendar.yearTotal')}
+            </h3>
+            <button
+              type="button"
+              aria-label={t('dashboard.calendar.nextYear')}
+              disabled={yearIndex === years.length - 1}
+              className={yearButton}
+              onClick={() => setYearOverride(years[yearIndex + 1])}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              className="ml-1 rounded-md border border-border px-2.5 py-1 text-xs hover:bg-accent transition-colors"
+              onClick={() => setYearOverride(currentYear)}
+            >
+              {t('dashboard.calendar.thisYear')}
+            </button>
+          </div>
+          <PeriodStats profitFactor={annual.profitFactor} winRate={annual.overall.winRate} />
           <div className="flex items-center gap-2 text-xs">
             <span
               className={cn(
@@ -394,28 +442,28 @@ function CalendarWidget({ instance }: { instance: WidgetInstance }) {
             </span>
           </div>
         </div>
-        <div className="month-grid grid grid-cols-6 gap-2 auto-rows-[7.5rem]">
+        <div className="month-grid grid grid-cols-6 gap-2 auto-rows-fr">
           {annual.months.map((month, i) => (
             <DayCell
               key={i}
               cell={{ day: i + 1, inMonth: true }}
-              monthName={new Date(cal.year, i, 1).toLocaleDateString(getUiLocale(), {
+              monthName={new Date(reportYear, i, 1).toLocaleDateString(getUiLocale(), {
                 month: narrow ? 'short' : 'long',
               })}
               day={month ?? undefined}
               stats={stats}
               currency={currency}
               unit={unit}
-              isToday={cal.month === i + 1}
+              isToday={cal.year === reportYear && cal.month === i + 1}
               isLight={isLight}
               hasNote={false}
-              onClick={() => load(cal.year, i + 1)}
+              onClick={() => load(reportYear, i + 1)}
             />
           ))}
         </div>
       </section>
 
-      <WeekdayReport annual={annual} year={cal.year} currency={currency} unit={unit} />
+      <WeekdayReport annual={annual} year={reportYear} currency={currency} unit={unit} />
 
       {selectedDate && monthMatches && (
         <DayDetailDialog
@@ -436,7 +484,7 @@ function WeekdayReport({
   currency,
   unit,
 }: {
-  annual: CalendarData['annual']
+  annual: CalendarYear
   year: number
   currency: string
   unit: DisplayUnit
@@ -451,7 +499,7 @@ function WeekdayReport({
       </span>
     )
   }
-  function row(r: CalendarData['annual']['overall'], i: number) {
+  function row(r: CalendarYear['overall'], i: number) {
     return (
       <tr key={i} className="border-t border-border/60 hover:bg-muted/40">
         <th scope="row" className="px-2 py-2 text-left font-semibold">
@@ -605,7 +653,10 @@ function DayCell({
   const fmtR = (v: number) => `${v >= 0 ? '' : '-'}${Math.abs(v).toFixed(1).replace(/\.0$/, '')}R`
   const rwParts: string[] = []
   if (day && stats.includes('rMultiple')) rwParts.push(fmtR(day.rMultiple))
-  if (day && stats.includes('winRate')) rwParts.push(`${day.winRate.toFixed(1)}%`)
+  if (day && stats.includes('winRate')) {
+    rwParts.push(`${day.winRate.toFixed(1)}%`)
+    rwParts.push('PF ' + formatFactor(day.profitFactor))
+  }
 
   return (
     <div
@@ -624,7 +675,7 @@ function DayCell({
           : undefined
       }
       className={cn(
-        'relative rounded-lg border p-2 lg:p-2.5 flex flex-col min-h-0 min-w-0 outline-none transition-[filter,box-shadow] duration-150',
+        'relative rounded-lg border px-0.5 sm:px-2 lg:px-2.5 py-1.5 flex flex-col min-h-[4.75rem] min-w-0 outline-none transition-[filter,box-shadow] duration-150',
         !has && 'border-border bg-muted/50',
         interactive &&
           'cursor-pointer hover:brightness-125 hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary',
@@ -643,9 +694,9 @@ function DayCell({
           <span
             role="img"
             aria-label={t('dashboard.calendar.hasNote')}
-            className="absolute left-3.5 top-3.5 inline-flex text-foreground/45"
+            className="absolute left-0.5 top-1.5 sm:left-2 inline-flex text-foreground/45"
           >
-            <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+            <MessageSquareText className="h-3 w-3 sm:h-4 sm:w-4" aria-hidden="true" />
           </span>
         </Tooltip>
       )}
@@ -661,7 +712,7 @@ function DayCell({
         {monthName ?? cell.day}
       </span>
       {has && day && (
-        <div className="flex-1 flex flex-col items-end justify-center text-right gap-0.5 leading-tight w-full overflow-hidden">
+        <div className="mt-1 flex flex-col items-end text-right gap-0.5 leading-tight w-full">
           {stats.includes('netPnl') && (
             <span className={cn('font-bold text-foreground truncate max-w-full', TXT_PNL)}>
               {compact(day.netPnl, unit, currency)}
@@ -675,7 +726,17 @@ function DayCell({
             </span>
           )}
           {rwParts.length > 0 && (
-            <span className={cn('text-foreground/75 truncate max-w-full', TXT_SUB)}>{rwParts.join(', ')}</span>
+            <span className={cn('flex flex-wrap justify-end gap-x-1.5 text-foreground/75 tabular max-w-full', TXT_SUB)}>
+              {rwParts.map((part) => (
+                <span
+                  key={part}
+                  className="whitespace-nowrap"
+                  title={part.startsWith('PF ') ? t('dashboard.dayDetail.profitFactor') : undefined}
+                >
+                  {part}
+                </span>
+              ))}
+            </span>
           )}
         </div>
       )}

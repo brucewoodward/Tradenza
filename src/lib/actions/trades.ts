@@ -87,6 +87,7 @@ export const updateTradeRiskPlan = mutationAction([uuid, riskPlanSchema], async 
 
   revalidatePath('/trades')
   revalidatePath(`/trades/${id}`)
+  revalidatePath('/dashboard')
   return { success: true, targetUsd, riskUsd, rr }
 })
 
